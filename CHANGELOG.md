@@ -1,0 +1,140 @@
+# Changelog
+
+## 4.1.0 (December 30, 2026)
+
+### A website of its own
+
+- `npm run site` writes MemeLab as plain files that any web host can serve, at any address or inside a sub-folder. No server runs behind it.
+- `npm run pages` writes the same site to `docs`, which GitHub Pages serves from the main branch.
+- On that site the browser asks the price providers itself. If they cannot be reached on a first visit, the demo market opens instead.
+- It can be added to a phone's home screen, opens without a connection in the demo market, and shows a picture when its link is shared.
+- Holder lists, launch curves and wallet activity try a second public Solana endpoint when the first one refuses, and remember which one answered.
+
+### Fixed
+
+- On a computer, the coin list follows your own trade at the same moment as the header. It could lag by a few seconds.
+- Real candles keep loading while you flip through coins quickly. Trades and lists used to take most of the requests a provider allows per minute.
+- One check for the launch lists stopped passing a day after it was written, because it compared a fixed date with the real calendar. The checks now use a fixed clock.
+
+### How it was tested
+
+- 77 automated checks, 7 of them new: every file the standalone site refers to is there, it brings its own content policy, and only that build carries the server routes.
+- Browser runs of the standalone site inside a sub-folder: the demo at phone, tablet and computer sizes, two tabs, offline use, and live mode against stand-in providers that answer, refuse Solana data or cannot be reached. The real providers were not reachable from the build machine.
+
+## 4.0.0 (December 30, 2026)
+
+### Chart
+
+- **One chart for everything.** The embedded DEX Screener page is gone. It could never show your paper trades. When the candle provider refuses or is slow, the chart now builds candles from the trades and quotes this page sees, over a grey outline that is labelled as an estimate.
+- **Your trades are plain to see.** A buy lifts the newest candle by what the pool's formula gives, a sale drops it, and a label shows the size of the move. Fills are marked with **B** and **S** bubbles that stay attached to their candle.
+- **1, 5, 15 and 30 second candles,** and one minute as the starting interval.
+- **Large trades by other people** carry a small tag with the amount.
+- Market cap is the starting unit, with an **MC | Price** switch beside the big number. Axis labels are short round numbers such as $90K and $1.05M. Charts quoted in SOL no longer carry a dollar sign.
+- The newest candle glides to each new price. The volume of the newest candle comes from the trades themselves.
+
+### Demo market
+
+- Rebuilt around trades. Every price move is somebody buying or selling along x*y=k, so candles, trades and volume always agree, busy coins never stand still, and large orders spike or drop the candle.
+
+### Phone, tablet and computer
+
+- The page works out which device it is on, including iPads that introduce themselves as a Mac and laptops with a touch screen, and picks the layout.
+- **Phone:** price, chart and one-tap buy and sell buttons fit on one screen, the full-screen chart keeps the buttons, and there is a sideways layout. Lists have a sparkline and a quick-buy button on every row.
+- **Computer:** an instant trade panel at the top of the side column. It can still float over the chart.
+- **Tablet:** the computer layout with larger targets.
+
+### Trading
+
+- New portfolios start with $100, $500, $1K and $2.5K buttons and no impact limit. Amounts and limits you chose yourself are kept.
+- An order stopped by your own impact limit offers a button to allow it.
+- Every list shows the same market cap as the coin page after your own trade.
+
+### How it was tested
+
+- 70 automated checks, 10 of them new: device detection, the trade-driven demo, merging of late trades, and candle size against order size.
+- Browser runs at phone (upright and sideways), tablet and computer sizes in the demo market, and in live mode against stand-in providers: working, refusing candles, recovering, and a launch coin with one-by-one trades. The real providers were not reachable from the build machine.
+
+## 3.0.0 (December 30, 2026)
+
+- Redesigned the desktop terminal around a coin list, chart and order ticket. Phone layouts use a bottom tab bar and a numeric trade sheet.
+- Added custom flask icons, fallback avatars, animated quote changes and order feedback, a volume control, optional interface sounds and reduced motion.
+- Added a separate demo balance. The live market uses public providers and falls back to observed price samples when candle history is unavailable.
+- Added a Max button that checks liquidity, position limits and available cash. Trade preview shows estimated fees, impact and possible exit results.
+- Added optional execution delay and stricter fresh quotes for market orders. Delayed trades stop if the account or position changes during the wait.
+- Made the Node build cross-platform and added a standalone practice export. Five additional checks cover the new behavior.
+
+## 2.1.0 (December 29, 2026)
+
+### Added
+
+- **Your trades move the price.** A buy pushes the candle, the market cap and the volume bar up, and a sale drops them, by what the pool's own formula gives. Your fill shows in the trades list as "You". The move is marked as yours, the real price stays on the chart as its own line, and it fades as real trading absorbs it.
+- **Moves the price** on the order ticket shows the size of the candle before you buy.
+- A switch under Indicators and in Preferences. It is on by default.
+
+### Changed
+
+- A run of small buys now costs the same as one big one. Before, each piece was priced as if the others had not happened.
+- Buying and selling straight back now costs only fees while the pool has not moved. Before, impact was charged both ways.
+- The coins behind your own spike count for what selling them back would pay. The spike is not counted as profit, and a large buy is not shown as an instant loss.
+- On phones, fill receipts are shorter and no longer cover the price. Lines on the chart no longer cover the newest candle.
+
+### How it was tested
+
+- 55 automated checks, including the constant-product math on pools and on the launch curve, that your own spike never sets off your own orders, and that switching the feature off gives the 2.0.0 numbers.
+- Browser runs on phone and desktop sizes: buying and selling $2,000 of a thin coin, a $100 buy on a new launch, every candle size, SOL prices, a reload and the off switch.
+- A portfolio saved by the original build still opens here, and a save from here still opens there.
+
+## 2.0.0 (December 29, 2026)
+
+Based on source snapshot 7ebf685.
+
+### Problems found in the first release, now fixed
+
+- **Launch-curve coins could not be traded.** DEX Screener reports no liquidity for them and orders required it.
+- **Positions got stuck when a coin graduated.** The old pool closes, so there was nothing to sell into. The position, orders, alerts and watchlist entry now move to the new pool.
+- **Stops did not run in a background tab.** Price checks stopped whenever the tab was hidden.
+- **Two open tabs overwrote each other's portfolio,** and both could fire the same stop. The tab you are using now takes the lead.
+- **A device clock running more than 35 seconds fast blocked every order,** because server time and device time were compared directly.
+- **Coins whose liquidity was pulled kept their last price forever.** They now count as zero and can be written off.
+- **Each open coin cost one request per refresh.** Up to 30 now share one.
+- **Any signed-in visitor could have spent your AI credits** once keys were set. Calls now need `AI_OWNER_IDS`.
+- **Coin lists could not be used without a mouse.** Every row can now be reached and opened from the keyboard.
+
+### Added
+
+- **Trenches:** New, Final stretch and Migrated columns, live launches, filters, and a pause while you point at a column.
+- **Discover:** trending by 5m, 1h, 6h and 24h, top volume, new, boosted, narratives, column sorting and saved filters.
+- **Quick buy** on every row, an instant trade panel you can drag, and keyboard shortcuts.
+- **Order tools:** three presets, limit orders by market cap, breakout and stop orders, order expiry, take initials out, SOL or USD amounts.
+- **Auto exits:** a ladder of stops, targets and trailing stops, applied to every buy or to one position.
+- **Chart:** market cap or price, USD or SOL, candles or line, EMA, VWAP, log scale, your fills, order lines you can drag, and a right-click or press-and-hold menu.
+- **Replay:** practice on past candles with separate money, compared with just holding.
+- **Evidence:** six checks shown as a litmus strip, with the source of each one, plus same-ticker coins and creator history.
+- **Tabs under the chart:** trades, top traders, holders, positions, orders, your fills.
+- **Alerts** by price or market cap, with sound and optional notifications.
+- **Portfolio:** equity line, profit calendar, win rate, profit factor, result breakdown, trade notes and tags, share card.
+- **Wallets:** several named wallets, dollar values, Token-2022 support, latest buys and sells.
+- **Search** from anywhere with `/`, recent coins, and commands.
+- **Look:** three themes, blue and orange color option, compact rows, hidden amounts for streaming.
+- **Phone app:** bottom tabs, full-screen coin page, keypad buy and sell sheets, press and hold on any row, pull to refresh, install to the Home Screen. Turned sideways, the chart fills the screen and the keypad sits beside the amount.
+
+### Changed
+
+- The single 120-line page is now separate source files. `worker/ui.html` became the `worker/ui/` folder.
+- Trending opens on the last hour instead of the last 24 hours.
+- Stop and target moved from the order form into auto exits.
+- The slippage setting became three presets. Your old value is carried into preset 1.
+- Scripts, styles and the font are cached by browsers, so repeat visits load faster.
+
+### Security
+
+- A content security policy blocks injected scripts. Page templates escape every value by default.
+- Coin logos load only from known image hosts, so a creator's own server never sees your visitors.
+- Restored backups are checked and cleaned. CSV export cannot run formulas from coin names.
+
+### How it was tested
+
+- 47 automated checks: `npm test`. They include every check from the original ledger test.
+- Browser runs at desktop, tablet and phone sizes, upright and sideways, against the simulator: trading, exits, graduation, pulled liquidity, provider outages, two tabs, a hidden tab and a wrong device clock.
+- A portfolio saved by the original build was opened in this one and taken back.
+- Accessibility scan of eight screens in two themes and on a phone size, with no failures left.
