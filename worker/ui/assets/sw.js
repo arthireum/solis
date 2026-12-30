@@ -1,9 +1,9 @@
 // Keeps the app shell available offline and lets alerts show as system notifications.
 // Market data is never stored here: every /api/ request goes straight to the network.
 // All addresses are relative to this file, so the site also works inside a folder.
-const NAME = 'memelab-{{version}}', FILES = '{{files}}', HOME = new URL('./', self.location), at = u => u.pathname.slice(HOME.pathname.length);
+const NAME = 'solis-{{version}}', FILES = '{{files}}', HOME = new URL('./', self.location), at = u => u.pathname.slice(HOME.pathname.length);
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('memelab-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^(solis|memelab)-/.test(k) && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== HOME.origin || !u.pathname.startsWith(HOME.pathname) || at(u).startsWith('api/')) return;

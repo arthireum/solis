@@ -35,6 +35,17 @@ test('every icon and element the scripts ask for exists', () => {
   const ids = new Set([...names(/\sid="([\w-]+)"/g)]); assert.deepEqual([...names(/\$\('([\w-]+)'\)/g)].filter(i => !ids.has(i)), []);
 });
 
+test('the logo has every part that other places borrow from it', () => {
+  const logo = shell.match(/<svg class="logo" id="logo"[\s\S]*?<\/svg>/)[0], part = k => logo.match(new RegExp(`<path class="${k}" d="([^"]+)"`))?.[1]; for (const k of ['letters', 'caret', 'rays', 'prompt']) assert.ok(part(k), k);
+  assert.equal(part('rays').split('M').length - 1, 16, 'one path per ray, clockwise from the top'); assert.match(part('rays'), /^M-1[\d.]* ?-9/); assert.deepEqual([...names(/\bpart\('(\w+)'\)/g)].filter(k => !part(k)), []);
+  const file = read('ui/assets/logo.svg'); for (const k of ['rays', 'prompt']) assert.ok(file.includes(part(k)), k + ' matches logo.svg');
+});
+
+test('the old name is gone, except where saved portfolios depend on it', () => {
+  const seen = (shell + js + read('api.js') + read('market.js') + ['404.html', 'manifest.json', 'sw.js', 'LICENSES.md'].map(f => read('ui/assets/' + f)).join('')).match(/.{0,24}memelab.{0,24}/gi) || [];
+  assert.deepEqual(seen.filter(s => !/memelab-v1|memelab-practice-v3|\(solis\|memelab\)-|env\.MEMELAB_CSP/.test(s)), []);
+});
+
 test('styles and scripts agree on what counts as a phone', () => {
   const asked = js.match(/const phone = matchMedia\('([^']+)'\)/)[1]; assert.ok(read('ui/styles/5-phone.css').includes('@media ' + asked + ' {'), asked);
 });
@@ -46,13 +57,13 @@ test('The practice market works with networking disabled and has a separate bala
   const storage = {getItem: k => entries.get(k), setItem: (k,v) => entries.set(k,v)};
   const noNetwork = () => { throw Error('Unexpected outbound request'); };
   new Function('window', 'localStorage', 'fetch', practiceSource())(scope, storage, noNetwork);
-  const res = await scope.MemeLabPractice.request('/api/discover?mode=trending&window=1h');
+  const res = await scope.SolisPractice.request('/api/discover?mode=trending&window=1h');
   assert.equal(res.status, 200);
   const feed = await res.json();
   assert.ok(feed.data.length >= 16);
   const pool = feed.data[0].pool;
-  assert.ok(scope.MemeLabPractice.mini(pool).length > 1);
-  const bars = await scope.MemeLabPractice.request('/api/chart?pool=' + pool + '&frame=5m');
+  assert.ok(scope.SolisPractice.mini(pool).length > 1);
+  const bars = await scope.SolisPractice.request('/api/chart?pool=' + pool + '&frame=5m');
   assert.ok((await bars.json()).data.length > 20);
   assert.equal(globalThis.fetch, original);
   assert.match(js, /KEY = DEMO \? 'memelab-practice-v3' : 'memelab-v1'/);

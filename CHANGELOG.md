@@ -1,5 +1,20 @@
 # Changelog
 
+## 4.2.0 (December 30, 2026)
+
+### MemeLab is now Solis
+
+- The new logo is redrawn as a vector and sits in the header, on the app icon, in the browser tab, on the page for missing addresses and in link previews. Point at it and the sun turns while the cursor blinks.
+- The whole terminal takes its colours from the logo: navy surfaces with a faint dot grid, white text and the orange of the sun in place of lime. Warnings moved to yellow so they never look like a selection. Green and red are still only for prices.
+- Its parts show up where they do something. The sun turns while data loads, the prompt marks the demo market and paper trading, page titles end in the cursor, and a faint logo sits behind the candles.
+- The share picture is new. Your coin sits in the middle of the sun, and more rays light up the stronger the result. Losses light up in red, the other way round.
+- The Paper and Black themes and the blue and orange price colors have matching versions.
+- Portfolios, settings and backups made under the old name keep working.
+
+### Fixed
+
+- Background notifications show the app icon when the site runs inside a sub-folder.
+
 ## 4.1.0 (December 30, 2026)
 
 ### A website of its own

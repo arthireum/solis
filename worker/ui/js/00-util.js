@@ -91,23 +91,12 @@ const cut = a => a ? a.slice(0, 4) + '…' + a.slice(-4) : '';
 
 /* ---------- coin pictures ---------- */
 const seedOf = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-const DISH = [['#3b2a6b', '#a78bff', '#ffd6f2'], ['#124437', '#3ddc97', '#e9ffb0'], ['#5a2130', '#ff7d8f', '#ffd9a8'], ['#5a3a10', '#ffb650', '#fff0c9'], ['#173a5e', '#6cb2ff', '#c9f6ff'], ['#4a1f52', '#e58bff', '#ffc9b8'], ['#1d4a4d', '#5fe0d8', '#fff3b8'], ['#4d2b1c', '#ff9a6b', '#ffe3d0'], ['#2f3b16', '#b8e04f', '#fdffd6'], ['#2b2f63', '#8c9bff', '#ffcfe4']];
-const dishes = new Map();
-// A coin without a logo gets its own culture dish, grown from its address.
-function dish(id) {
-  if (dishes.has(id)) return dishes.get(id);
-  let h = seedOf(id); const r = () => { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0; return ((h ^= h >>> 16) >>> 0) / 4294967296; };
-  const [bg, a, b] = DISH[Math.floor(r() * DISH.length)]; let s = `<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="${bg}" d="M0 0h40v40H0z"/>`;
-  const spots = 3 + Math.floor(r() * 3), turn = r() * 6.28;
-  for (let i = 0; i < spots; i++) { const t = turn + i / spots * 6.28 + r() * .7, d = 5 + r() * 9, size = 3.5 + r() * 6.5; s += `<circle cx="${(20 + Math.cos(t) * d).toFixed(1)}" cy="${(20 + Math.sin(t) * d).toFixed(1)}" r="${size.toFixed(1)}" fill="${i % 3 === 1 ? b : a}"${i % 2 ? ' opacity=".85"' : ''}/>`; }
-  s += '</svg>'; if (dishes.size > 800) dishes.clear(); dishes.set(id, s); return s;
-}
 const badPics = new Set();
 const mascots = ['SNORF','PLONK','MOTH','TATER','HONKR','LINT','WOBL','SPORE','GRAVY','KAZOO','SOCK','MULCH','PUDDL','NAPKN','ZORP','BLIMP'];
+// A coin without a picture gets one of sixteen faces, always the same one.
+const faceOf = x => { const i = DEMO ? mascots.indexOf(x.symbol) : -1; return i < 0 ? seedOf(x.mint || x.pool || '?') % 16 : i; };
 function coinArt(x) {
-  const id = x.mint || x.pool || '?';
-  const idx = DEMO ? mascots.indexOf(x.symbol) : -1;
-  const i = idx < 0 ? seedOf(id) % 16 : idx;
+  const i = faceOf(x);
   return html`<span aria-hidden="true" class="portrait" style="background-position:${(i % 4) * 100/3}% ${Math.floor(i / 4) * 100/3}%"></span>`;
 }
 const coinPic = (x, size = 28, ring) => html`<span class="pic" style="--s:${size}px">${coinArt(x)}${!DEMO && x.icon && !badPics.has(x.icon) ? html`<img src="${x.icon}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}${num(ring) ? raw(`<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.600"/><circle cx="20" cy="20" r="18.600" pathLength="100" stroke-dasharray="${(ring * 100).toFixed(1)} 100"/></svg>`) : ''}</span>`;

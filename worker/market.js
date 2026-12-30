@@ -1,5 +1,5 @@
 /*
- * MemeLab market data layer.
+ * Solis market data layer.
  *
  * This file runs in two places:
  *   1. on the server, placed ahead of worker/api.js

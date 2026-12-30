@@ -1,6 +1,6 @@
 {
-  "name": "memelab-solana-terminal",
-  "version": "4.1.0",
+  "name": "solis-paper-terminal",
+  "version": "4.2.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=18.17" },

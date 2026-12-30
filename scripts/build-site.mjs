@@ -1,6 +1,6 @@
 // Builds the standalone site: a folder of plain files that any web host can serve. It needs no server of its own.
 //   npm run site                                          writes dist/site
-//   npm run site -- --url https://example.com/memelab/    also puts that address into link previews
+//   npm run site -- --url https://example.com/solis/    also puts that address into link previews
 //   npm run pages                                         writes docs, which GitHub Pages serves from the main branch
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

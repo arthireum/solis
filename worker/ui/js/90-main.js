@@ -1,12 +1,12 @@
 /* Start-up: header, status line, keyboard, refresh jobs. */
 
 const marketButton = () => html`<button class="market-mode ${DEMO ? 'sim' : ''}" data-a="market-mode" aria-label="Choose market data" title="Choose market data">
-  ${DEMO ? icon('flask') : html`<i class="lamp ${feedState()[0]}"></i>`}${DEMO ? 'Demo market' : 'Live market'}${icon('down')}</button>`;
+  ${DEMO ? icon('prompt') : html`<i class="lamp ${feedState()[0]}"></i>`}${DEMO ? 'Demo market' : 'Live market'}${icon('down')}</button>`;
 act['market-mode'] = () => openSheet('market-mode', () => sheetFrame('Market data', html`
   <p>All orders use paper funds. Each market keeps a separate portfolio on this device.</p>
   <div class="list-menu">
   ${DEMO_ONLY ? html`<p class="mute">Open the hosted terminal to access live markets.</p>` : html`<button data-a="use-live">${icon('pulse')}<b>Live market ${!DEMO ? '· selected' : ''}</b><small>Public Solana prices. Fills pause when quotes expire.</small></button>`}
-  <button data-a="use-practice">${icon('flask')}<b>Demo market ${DEMO ? '· selected' : ''}</b><small>Simulated tokens, trades and prices. Works offline.</small></button>
+  <button data-a="use-practice">${icon('prompt')}<b>Demo market ${DEMO ? '· selected' : ''}</b><small>Simulated tokens, trades and prices. Works offline.</small></button>
   <button data-a="feeds">${icon('plug')}<b>Data sources</b><small>Check availability and refresh quotes.</small></button>
   </div>`));
 act['use-live'] = () => DEMO ? switchMarket('live') : (closeSheet(),act.again());
@@ -78,8 +78,8 @@ addEventListener('keydown', e => {
 /* ---------- install ---------- */
 let installer = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; });
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-{ const base = act.more; act.more = el => { base(el); if (installed) return; const was = sheet.view; sheet.view = () => { const s = was(); return raw(s.s.replace('</div></div>', '</div>' + show(html`<button class="btn" data-a="install">${icon('save')}Add MemeLab to your Home Screen</button>`) + '</div>')); }; drawSheet(); }; }
-act.install = async () => { if (installer) { installer.prompt(); installer = null; return; } const ios = /iphone|ipad|ipod/i.test(navigator.userAgent); openSheet('install', () => sheetFrame('Add to your Home Screen', html`<p>${ios ? 'In Safari, tap the Share button, then "Add to Home Screen". MemeLab opens full screen, like an app.' : 'Open your browser menu and choose "Install app" or "Add to Home screen". MemeLab opens full screen, like an app.'}</p>`)); };
+{ const base = act.more; act.more = el => { base(el); if (installed) return; const was = sheet.view; sheet.view = () => { const s = was(); return raw(s.s.replace('</div></div>', '</div>' + show(html`<button class="btn" data-a="install">${icon('save')}Add Solis to your Home Screen</button>`) + '</div>')); }; drawSheet(); }; }
+act.install = async () => { if (installer) { installer.prompt(); installer = null; return; } const ios = /iphone|ipad|ipod/i.test(navigator.userAgent); openSheet('install', () => sheetFrame('Add to your Home Screen', html`<p>${ios ? 'In Safari, tap the Share button, then "Add to Home Screen". Solis opens full screen, like an app.' : 'Open your browser menu and choose "Install app" or "Add to Home screen". Solis opens full screen, like an app.'}</p>`)); };
 
 /* ---------- refresh jobs ---------- */
 const view = (...v) => v.includes(now.view), jobs = (seconds, views, when, run) => Object.assign(every(seconds, () => view(...views) && when(), run), { view: true });
@@ -113,8 +113,8 @@ async function whileAway() {
   const levels = []; for (const p of Object.values(S.positions)) for (const r of p.exits || []) if (!r.done && r.type !== 'trail') levels.push({ x: p, price: p.entry * (1 + (r.type === 'sl' ? -1 : 1) * r.at / 100), dir: r.type === 'sl' ? 'lte' : 'gte', what: r.type === 'sl' ? 'your stop' : 'your target' });
   for (const o of S.limits) if (o.status === 'Working') levels.push({ x: o, price: o.limit, dir: engine.direction(o), what: 'your ' + o.side + ' order' }); for (const a of S.alerts) if (!a.hit && a.metric === 'price') levels.push({ x: a, price: a.value, dir: a.when, what: 'your alert' });
   const frame = gap < 4 * 36e5 ? '1m' : gap < 20 * 36e5 ? '5m' : gap < 60 * 36e5 ? '15m' : '1h', hits = [];
-  for (const pool of [...new Set(levels.map(l => l.x.pool))].slice(0, 8)) { try { const r = await Net.ask('chart', pool, frame); for (const l of levels.filter(l => l.x.pool === pool)) { const b = r.data.find(b => b[0] * 1000 >= since && (l.dir === 'lte' ? b[3] <= l.price : b[2] >= l.price)); if (b) { hits.push(l); addLog('away', l.x.symbol + ' touched ' + l.what + ' at ' + dateText(b[0] * 1000) + ', while MemeLab was closed', l.x); } } } catch { /* no history, nothing to say */ } }
-  if (hits.length) { save(); redraw(); toast(hits.length === 1 ? hits[0].x.symbol + ' touched ' + hits[0].what + ' while you were away' : hits.length + ' of your levels were touched while you were away', { detail: 'Nothing was filled, because orders run only while MemeLab is open.', kind: 'warn', do: ['bell', 'See log'], ms: 14000 }); }
+  for (const pool of [...new Set(levels.map(l => l.x.pool))].slice(0, 8)) { try { const r = await Net.ask('chart', pool, frame); for (const l of levels.filter(l => l.x.pool === pool)) { const b = r.data.find(b => b[0] * 1000 >= since && (l.dir === 'lte' ? b[3] <= l.price : b[2] >= l.price)); if (b) { hits.push(l); addLog('away', l.x.symbol + ' touched ' + l.what + ' at ' + dateText(b[0] * 1000) + ', while Solis was closed', l.x); } } } catch { /* no history, nothing to say */ } }
+  if (hits.length) { save(); redraw(); toast(hits.length === 1 ? hits[0].x.symbol + ' touched ' + hits[0].what + ' while you were away' : hits.length + ' of your levels were touched while you were away', { detail: 'Nothing was filled, because orders run only while Solis is open.', kind: 'warn', do: ['bell', 'See log'], ms: 14000 }); }
 }
 every(20, () => leader && !!sol.price, async () => { if (!now.checked) { now.checked = true; await whileAway(); } engine.S.lastSeen = Date.now(); save(); }, true);
 addEventListener('pagehide', () => { engine.S.lastSeen = Date.now(); save(); flush(); });

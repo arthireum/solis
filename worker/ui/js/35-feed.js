@@ -30,13 +30,13 @@ const Feed = (() => {
   function since(pool, ms) { const l = pool ? bookOf(pool).steps : []; let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; if (l[m].t < ms) lo = m + 1; else hi = m; } return lo ? l.slice(lo) : l; }
 
   /* ---------- demo ---------- */
-  let ticker = null, drawn = 0, listed = 0; const sim = () => DEMO && window.MemeLabPractice, heard = new Map(); // pool -> time of the last trade read from the simulator
+  let ticker = null, drawn = 0, listed = 0; const sim = () => DEMO && window.SolisPractice, heard = new Map(); // pool -> time of the last trade read from the simulator
   const named = (pool, list) => list.map(x => ({ id: pool.slice(0, 5) + x.k, at: x.at, side: x.side, usd: x.usd, price: x.price, tokens: x.tokens, wallet: x.wallet }));
   function play() {
     const pool = now.pool; if (!sim() || !pool || document.hidden || now.view !== 'trade') return;
-    const t = Date.now(), had = tapes.get(pool), fresh = named(pool, window.MemeLabPractice.trades(pool, Math.max(heard.get(pool) || 0, t - 6 * 60000))); if (!fresh.length && had) return;
+    const t = Date.now(), had = tapes.get(pool), fresh = named(pool, window.SolisPractice.trades(pool, Math.max(heard.get(pool) || 0, t - 6 * 60000))); if (!fresh.length && had) return;
     if (fresh.length) heard.set(pool, fresh.at(-1).at); trades(pool, fresh); tapes.set(pool, { data: merge(fresh.reverse(), had?.data), at: t, error: null });
-    const x = window.MemeLabPractice.quote(pool); if (x) { ingest(x, x.at); if (leader && engine.tick(pool)) { save(); redraw(); } }
+    const x = window.SolisPractice.quote(pool); if (x) { ingest(x, x.at); if (leader && engine.tick(pool)) { save(); redraw(); } }
     chartLive(); if (t - drawn > 320) { drawn = t; redraw('head', 'hold', 'tradebar', 'instant', 'ticket'); } if (t - listed > 800) { listed = t; redraw('dock', 'rail'); }
   }
   // Called whenever the screen or the coin changes.

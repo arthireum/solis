@@ -4,10 +4,10 @@ const mode = new URLSearchParams(location.search).get('market');
 const DEMO_ONLY = document.documentElement.hasAttribute('data-demo');
 const DEMO = DEMO_ONLY || ['practice', 'offline'].includes(mode);
 const KEY = DEMO ? 'memelab-practice-v3' : 'memelab-v1';
-const practiceReady = !DEMO || window.MemeLabPractice ? Promise.resolve(true) : new Promise(done => {
+const practiceReady = !DEMO || window.SolisPractice ? Promise.resolve(true) : new Promise(done => {
   const tag = document.createElement('script');
   tag.src = '{{practice}}';
-  tag.onload = () => done(!!window.MemeLabPractice);
+  tag.onload = () => done(!!window.SolisPractice);
   tag.onerror = () => done(false);
   document.head.append(tag);
 });
@@ -110,9 +110,9 @@ const Net = (() => {
   const direct = Market.create({ get: pull });
 
   async function server(path, opts) {
-    const t0 = performance.now(), who = DEMO ? 'Practice market' : !STANDALONE ? 'MemeLab server' : path.startsWith('/api/ai') ? '' : 'Solana RPC'; let r, x;
+    const t0 = performance.now(), who = DEMO ? 'Practice market' : !STANDALONE ? 'Solis server' : path.startsWith('/api/ai') ? '' : 'Solana RPC'; let r, x;
     if (DEMO && !await practiceReady) throw Error('Practice feed failed to load. Refresh to retry.');
-    try { r = DEMO ? await window.MemeLabPractice.request(path, opts) : STANDALONE ? await LocalApi.fetch(new Request('https://standalone.invalid' + path, opts), { MEMELAB_STANDALONE: '1' }) : await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(20000), ...opts }); x = await r.json(); } catch (e) { if (who) mark(who, false, 0, 'No answer'); throw Error((who || 'This site') + ' did not answer'); }
+    try { r = DEMO ? await window.SolisPractice.request(path, opts) : STANDALONE ? await LocalApi.fetch(new Request('https://standalone.invalid' + path, opts), { SOLIS_STANDALONE: '1' }) : await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(20000), ...opts }); x = await r.json(); } catch (e) { if (who) mark(who, false, 0, 'No answer'); throw Error((who || 'This site') + ' did not answer'); }
     if (who) mark(who, r.ok && !x.error, performance.now() - t0, x.error || 'Request failed'); if (!r.ok || x.error) throw Error(x.error || 'HTTP ' + r.status); return inOurTime(x, Number(r.headers.get('x-now')));
   }
   // Server timestamps are moved onto this device's clock. Without this, a clock that runs a minute fast would block every order.

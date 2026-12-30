@@ -7,4 +7,4 @@ for (const [src, dst] of [['worker/index.js','server/index.js'], ['.openai/hosti
   mkdirSync(new URL('.', dest), {recursive: true});
   copyFileSync(new URL(src, root), dest);
 }
-console.log('Built MemeLab ' + version);
+console.log('Built Solis ' + version);

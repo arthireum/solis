@@ -14,7 +14,7 @@ const Chart = (() => {
   let hues = {}; const hue = name => hues[name] ||= css(name);
   // The chart draws in UTC, so times are shifted to read as this device's local time.
   const local = t => t - new Date(t * 1000).getTimezoneOffset() * 60;
-  const conf = () => prefs().chart, sim = () => DEMO && window.MemeLabPractice, still = () => calm.matches || prefs().reducedMotion;
+  const conf = () => prefs().chart, sim = () => DEMO && window.SolisPractice, still = () => calm.matches || prefs().reducedMotion;
   // Supply is worked out from two rounded numbers, so it wobbles a little on every quote. Hold it steady until it really changes.
   let held = { pool: null, n: null };
   function supply() { const x = current(), n = x?.cap && x?.price ? x.cap / x.price : x?.supply || engine.S.positions[now.pool]?.supply || null; if (held.pool !== now.pool || !held.n || !n || Math.abs(n / held.n - 1) > .004) held = { pool: now.pool, n }; return held.n; }
@@ -39,11 +39,12 @@ const Chart = (() => {
   const reach = () => ({ handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: $('chart-box').classList.contains('full') }, handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true } });
   function look() {
     hues = {}; if (!chart) return; const grid = css('--line');
-    chart.applyOptions({ layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--ink-3'), fontFamily: 'Archivo, system-ui, sans-serif', fontSize: phone.matches ? 11 : 12 }, rightPriceScale: { tickMarkDensity: phone.matches ? 3.6 : 3 }, grid: { vertLines: { color: grid + '65' }, horzLines: { color: grid + 'a8' } }, crosshair: { vertLine: { color: css('--ink-3'), labelBackgroundColor: css('--press') }, horzLine: { color: css('--ink-3'), labelBackgroundColor: css('--press') } }, ...reach() });
+    chart.applyOptions({ layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--ink-3'), fontFamily: 'Archivo, system-ui, sans-serif', fontSize: phone.matches ? 11 : 12 }, rightPriceScale: { tickMarkDensity: phone.matches ? 3.6 : 3 }, grid: { vertLines: { color: grid, style: 4 }, horzLines: { color: grid, style: 4 } }, crosshair: { vertLine: { color: css('--ink-3'), labelBackgroundColor: css('--press') }, horzLine: { color: css('--ink-3'), labelBackgroundColor: css('--press') } }, ...reach() });
     mainType = ''; build(); draw();
   }
   function ensure() {
     LC = window.LightweightCharts; if (chart || !LC) return !!chart; const box = $('chart');
+    $('watermark').innerHTML = $('logo').innerHTML.replace(/<defs>.*?<\/defs>/s, ''); // the logo in one colour, behind the candles
     chart = LC.createChart(box, { autoSize: true, layout: { attributionLogo: true }, rightPriceScale: { borderVisible: false, entireTextOnly: true, scaleMargins: { top: .13, bottom: .25 } }, timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 5, minBarSpacing: 1.2 }, crosshair: { mode: 0 }, localization: { priceFormatter: label, tickmarksPriceFormatter: ticks }, kineticScroll: { touch: true, mouse: false } });
     vol = chart.addSeries(LC.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }); chart.priceScale('vol').applyOptions({ scaleMargins: { top: .82, bottom: 0 } });
     chart.subscribeCrosshairMove(legend); chart.subscribeClick(tapped); chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 25) older(); });
@@ -51,7 +52,7 @@ const Chart = (() => {
   }
   function build() {
     const type = conf().type; if (!chart || mainType === type) return; mainType = type; lines.clear(); if (main) { main.detachPrimitive(dots); chart.removeSeries(main); }
-    const up = css('--up'), down = css('--down'), v = css('--violet');
+    const up = css('--up'), down = css('--down'), v = css('--accent');
     main = type === 'candles' ? chart.addSeries(LC.CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false }) : chart.addSeries(LC.AreaSeries, { lineWidth: 2, lineColor: v, topColor: v + '55', bottomColor: v + '00', crosshairMarkerRadius: 4 });
     main.applyOptions({ priceLineWidth: 1, priceLineStyle: 2, lastValueVisible: true }); main.attachPrimitive(dots);
   }
@@ -59,7 +60,7 @@ const Chart = (() => {
   /* ---------- history ---------- */
   const keyOfChart = () => [shown.pool, shown.frame, shown.currency].join('/');
   function keep() { savedCharts.set(keyOfChart(), { at, source, rows: bars.slice(-400) }); if (savedCharts.size > 40) savedCharts.delete(savedCharts.keys().next().value); }
-  function fromSim(before) { const rows = window.MemeLabPractice.candles(shown.pool, size(), 300, before); return shown.currency === 'token' ? rows.map(b => { const s = window.MemeLabPractice.solPrice(b[0] * 1000); return [b[0], b[1] / s, b[2] / s, b[3] / s, b[4] / s, b[5]]; }) : rows; }
+  function fromSim(before) { const rows = window.SolisPractice.candles(shown.pool, size(), 300, before); return shown.currency === 'token' ? rows.map(b => { const s = window.SolisPractice.solPrice(b[0] * 1000); return [b[0], b[1] / s, b[2] / s, b[3] / s, b[4] / s, b[5]]; }) : rows; }
   // Volume is always shown in dollars. When prices come in SOL the provider's volume may too, and the coin's own reported volume tells which.
   let volumeIn = 1;
   function measure(rows) { const x = current(), unit = perUnit(), [k, sec] = size() <= 900 ? ['h1', 3600] : ['h24', 86400], from = Date.now() / 1000 - sec, sum = rows.reduce((a, b) => b[0] >= from ? a + b[5] : a, 0); volumeIn = unit > 1 && sum > 0 && x?.tf?.[k]?.vol / sum > Math.sqrt(unit) ? unit : 1; }
@@ -188,7 +189,7 @@ const Chart = (() => {
   function vwap(view) { let day = '', pv = 0, v = 0; return view.map(b => { const d = new Date(b[0] * 1000).toDateString(); if (d !== day) { day = d; pv = v = 0; } pv += (b[2] + b[3] + b[4]) / 3 * b[5]; v += b[5]; return v ? [b[0], pv / v] : null; }).filter(Boolean); }
   function indicators(k) {
     const c = conf(); if (!c.ema1 && !c.ema2 && !c.vwap && !Object.keys(extra).length) return;
-    const real = view.filter(b => !b[6]), want = real.length ? { ema1: c.ema1 && [ema(real, 9), '--blue'], ema2: c.ema2 && [ema(real, 21), '--amber'], vwap: c.vwap && [vwap(real), '--violet'] } : {};
+    const real = view.filter(b => !b[6]), want = real.length ? { ema1: c.ema1 && [ema(real, 9), '--blue'], ema2: c.ema2 && [ema(real, 21), '--amber'], vwap: c.vwap && [vwap(real), '--accent'] } : {};
     for (const name of ['ema1', 'ema2', 'vwap']) {
       if (!want[name]) { if (extra[name]) { chart.removeSeries(extra[name]); delete extra[name]; } continue; }
       extra[name] = extra[name] || chart.addSeries(LC.LineSeries, { lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }); extra[name].applyOptions({ color: css(want[name][1]) }); extra[name].setData(want[name][0].map(([t, v]) => ({ time: local(t), value: v * k })));
@@ -253,12 +254,12 @@ const Chart = (() => {
 
   /* ---------- lines ---------- */
   function wanted() {
-    if (R.on) return R.qty > 0 ? [{ id: 'avg', price: R.cost / R.qty, color: '--violet', title: 'Avg' }] : [];
+    if (R.on) return R.qty > 0 ? [{ id: 'avg', price: R.cost / R.qty, color: '--accent', title: 'Avg' }] : [];
     const out = [], S = engine.S, p = S.positions[now.pool], real = current(), small = phone.matches; if (state === 'loading') return out;
     if (!DEMO && real?.price && Math.abs(engine.pushAt(now.pool)) >= .01) out.push({ id: 'real', price: real.price, color: '--ink-3', title: small ? 'Real' : 'Real market', style: 1 }); // so your own spike is never mistaken for the market
     if (!conf().lines) return out;
     if (p) {
-      out.push({ id: 'avg', price: p.entry, color: '--violet', title: small ? 'Avg' : 'Avg cost' }); // the profit is in the panel, where your own spike is left out of it
+      out.push({ id: 'avg', price: p.entry, color: '--accent', title: small ? 'Avg' : 'Avg cost' }); // the profit is in the panel, where your own spike is left out of it
       for (const r of p.exits || []) if (!r.done) { const sl = r.type === 'sl', trail = r.type === 'trail', tag = (sl ? 'Stop ' : trail ? 'Trail ' : small ? '' : 'Target ') + (r.type === 'tp' ? '+' : MINUS) + (+r.at.toFixed(1)) + '%'; out.push({ id: 'x' + r.id, price: trail ? (r.high || p.entry) * (1 - r.at / 100) : p.entry * (1 + (sl ? -1 : 1) * r.at / 100), color: sl ? '--down' : trail ? '--amber' : '--up', title: tag, name: q => trail ? tag : (sl ? 'Stop ' : 'Target ') + pct((q / p.entry - 1) * 100), set: trail ? null : q => { const move = (q / p.entry - 1) * 100; if (sl ? move >= 0 || move <= -100 : move <= 0) throw Error(sl ? 'A stop has to sit below your average cost.' : 'A target has to sit above your average cost.'); r.at = +Math.abs(move).toFixed(2); engine.setExits(p.pool, p.exits.filter(e => !e.done)); return (sl ? 'Stop' : 'Target') + ' moved to ' + pct(move); } }); }
     }
     for (const o of S.limits) if (o.pool === now.pool && o.status === 'Working') out.push({ id: 'o' + o.id, price: o.limit, color: '--blue', title: o.side === 'buy' ? 'Buy ' + usd(o.amount) : 'Sell ' + (o.pct ? o.pct + '%' : ''), set: q => { o.limit = q; const x = current(); if (x?.price) o.when = q <= engine.paper(x).price ? 'lte' : 'gte'; return 'Order moved to ' + (num(supply()) ? money(q * supply()) : priceText(q)); } });

@@ -32,8 +32,8 @@ test('only the standalone script carries the server routes', async () => {
 
 test('link previews get a full address once the site has one', () => {
   assert.match(page, /og:image" content="preview\.jpg"/); assert.ok(files['preview.jpg'].length > 20000);
-  const there = site('https://example.com/memelab').files['index.html'].toString(); assert.match(there, /og:image" content="https:\/\/example\.com\/memelab\/preview\.jpg"/); assert.match(there, /rel="canonical" href="https:\/\/example\.com\/memelab\/"/);
-  assert.match(site('https://example.com/memelab').files['404.html'].toString(), /href="https:\/\/example\.com\/memelab\/"/);
+  const there = site('https://example.com/solis').files['index.html'].toString(); assert.match(there, /og:image" content="https:\/\/example\.com\/solis\/preview\.jpg"/); assert.match(there, /rel="canonical" href="https:\/\/example\.com\/solis\/"/);
+  assert.match(site('https://example.com/solis').files['404.html'].toString(), /href="https:\/\/example\.com\/solis\/"/);
   for (const bad of ['example.com', 'http://example.com', 'https://a.b/"><script>']) assert.throws(() => site(bad));
 });
 

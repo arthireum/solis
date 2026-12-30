@@ -94,7 +94,7 @@ const Ledger = (() => {
 
   // Used before restoring a file: refuses anything that would quietly corrupt the portfolio.
   function check(x) {
-    if (!x || x.version !== 1 || !num(x.cash) || x.cash < 0 || !num(x.start) || x.start <= 0 || !Array.isArray(x.trades) || !Array.isArray(x.limits) || !x.positions || typeof x.positions !== 'object' || !x.watch || typeof x.watch !== 'object') throw Error('This is not a MemeLab backup.');
+    if (!x || x.version !== 1 || !num(x.cash) || x.cash < 0 || !num(x.start) || x.start <= 0 || !Array.isArray(x.trades) || !Array.isArray(x.limits) || !x.positions || typeof x.positions !== 'object' || !x.watch || typeof x.watch !== 'object') throw Error('This is not a Solis backup.');
     if (!Object.values(x.positions).every(okPosition) || !x.limits.every(okOrder) || !x.trades.every(okTrade)) throw Error('This backup has a damaged position, order or fill.');
     return x;
   }

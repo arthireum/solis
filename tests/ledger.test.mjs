@@ -148,7 +148,7 @@ test('folding away old fills keeps realized profit intact', async () => {
 });
 
 test('damaged data is refused on restore and dropped on load', async () => {
-  const { Ledger, L } = await setup(); assert.throws(() => Ledger.check({}), /not a MemeLab backup/); L.execute(POOL, 'buy', 10); const bad = JSON.parse(JSON.stringify(L.S)); assert.ok(Ledger.check(bad)); bad.positions[POOL].quantity = 'lots'; assert.throws(() => Ledger.check(bad), /damaged/); assert.equal(Object.keys(Ledger.load(bad).positions).length, 0);
+  const { Ledger, L } = await setup(); assert.throws(() => Ledger.check({}), /not a Solis backup/); L.execute(POOL, 'buy', 10); const bad = JSON.parse(JSON.stringify(L.S)); assert.ok(Ledger.check(bad)); bad.positions[POOL].quantity = 'lots'; assert.throws(() => Ledger.check(bad), /damaged/); assert.equal(Object.keys(Ledger.load(bad).positions).length, 0);
   assert.equal(Ledger.load({ version: 1, cash: 5, prefs: { theme: 7, presets: 'x', buys: [1, 2, 'a', 4], exits: { rules: [{ type: 'sl', at: 500, sell: 1 }] } } }).prefs.theme, 'ink');
 });
 

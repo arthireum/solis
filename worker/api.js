@@ -1,5 +1,5 @@
 /*
- * MemeLab server routes. worker/market.js is placed ahead of this file by scripts/assemble.mjs,
+ * Solis server routes. worker/market.js is placed ahead of this file by scripts/assemble.mjs,
  * together with the ASSETS table (page, styles, scripts, font and icons).
  *
  * Read-only. There is no wallet, no signing and no route that can move funds.
@@ -196,10 +196,10 @@ async function activity(env, owner) {
 const owners = env => String(env.AI_OWNER_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
 // Paid model calls run only for people you name. A signed-in visitor is not enough on a public site.
 function aiAccess(req, env) {
-  if (env.MEMELAB_STANDALONE) return { ok: false, status: 503, why: 'This site runs without a server, so it cannot call an AI for you.' };
+  if (env.SOLIS_STANDALONE) return { ok: false, status: 503, why: 'This site runs without a server, so it cannot call an AI for you.' };
   const id = req.headers.get('oai-authenticated-user-id'), allowed = owners(env);
   if (!id) return { ok: false, status: 401, why: 'Sign in to this site before using AI.' };
-  if (id === 'local-dev' && env.MEMELAB_LOCAL === '1') return { ok: true };
+  if (id === 'local-dev' && env.SOLIS_LOCAL === '1') return { ok: true };
   if (!allowed.length) return { ok: false, status: 403, why: 'AI calls are off until the site owner sets AI_OWNER_IDS.' };
   return allowed.includes(id) ? { ok: true } : { ok: false, status: 403, why: 'AI calls are limited to the site owner.' };
 }
@@ -229,7 +229,7 @@ const CSP = [
 function asset(path, req, env) {
   const a = ASSETS[path]; if (!a) return null;
   const headers = { 'content-type': a.type, 'x-content-type-options': 'nosniff', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' };
-  if (path === '/') { headers['referrer-policy'] = 'no-referrer'; if (String(env.MEMELAB_CSP || '').toLowerCase() !== 'off') headers['content-security-policy'] = CSP; }
+  if (path === '/') { headers['referrer-policy'] = 'no-referrer'; if (String(env.SOLIS_CSP || env.MEMELAB_CSP || '').toLowerCase() !== 'off') headers['content-security-policy'] = CSP; }
   if (a.etag) { headers.etag = a.etag; if (req.headers.get('if-none-match') === a.etag) return new Response(null, { status: 304, headers }); }
   const body = a.base64 ? Uint8Array.from(atob(a.base64), c => c.charCodeAt(0)) : a.text;
   return new Response(req.method === 'HEAD' ? null : body, { headers });

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { assemble } from './assemble.mjs';
 
 const demo = process.argv.includes('--demo'), port = Number((process.argv.includes('--port') && process.argv[process.argv.indexOf('--port') + 1]) || process.env.PORT || 8787), src = fileURLToPath(new URL('../worker/', import.meta.url));
-const env = { ...process.env, MEMELAB_LOCAL: '1' };
+const env = { ...process.env, SOLIS_LOCAL: '1' };
 const newest = dir => readdirSync(dir, { withFileTypes: true }).reduce((t, f) => f.name === 'index.js' ? t : Math.max(t, f.isDirectory() ? newest(join(dir, f.name)) : statSync(join(dir, f.name)).mtimeMs), 0);
 let worker = null, built = 0;
 async function current() {
@@ -30,7 +30,7 @@ http.createServer(async (req, res) => {
   } catch (e) { console.error(e); res.writeHead(500, { 'content-type': 'text/plain' }); res.end('Local server error: ' + e.message); }
 }).listen(port, '127.0.0.1', () => {
   const address = 'http://127.0.0.1:' + port + '/';
-  console.log('MemeLab ' + (demo ? 'demo ' : '') + 'is running at ' + address);
+  console.log('Solis ' + (demo ? 'demo ' : '') + 'is running at ' + address);
   if (process.platform === 'win32' && process.argv.includes('--open')) {
     execFile('rundll32.exe', ['url.dll,FileProtocolHandler', address], error => {
       if (error) console.log('Open ' + address + ' in your browser.');

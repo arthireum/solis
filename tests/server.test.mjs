@@ -196,6 +196,6 @@ test('when one public Solana endpoint refuses, the next one answers and is asked
 });
 
 test('a site without a server says so instead of asking visitors to sign in for AI', async () => {
-  const { call } = await setup(), r = await call('/api/ai/status', {}, { MEMELAB_STANDALONE: '1' }); assert.equal(r.body.grok, false); assert.match(r.body.why, /without a server/);
-  assert.equal((await call('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"provider":"grok","prompt":"x"}' }, { MEMELAB_STANDALONE: '1', XAI_API_KEY: 'k', XAI_MODEL: 'm' })).status, 503);
+  const { call } = await setup(), r = await call('/api/ai/status', {}, { SOLIS_STANDALONE: '1' }); assert.equal(r.body.grok, false); assert.match(r.body.why, /without a server/);
+  assert.equal((await call('/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"provider":"grok","prompt":"x"}' }, { SOLIS_STANDALONE: '1', XAI_API_KEY: 'k', XAI_MODEL: 'm' })).status, 503);
 });

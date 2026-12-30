@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>MemeLab paper terminal</title>
+<title>Solis paper terminal</title>
 <meta name="description" content="Practice Solana memecoin trading with live market data and paper money. No wallet and no real funds.">
-<meta name="theme-color" content="#090b10">
+<meta name="theme-color" content="#0a0d15">
 <meta name="color-scheme" content="dark light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MemeLab">
+<meta name="apple-mobile-web-app-title" content="Solis">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -20,11 +20,12 @@
 <!--icons-->
 <a class="skip" href="#main">Skip to content</a>
 
-<h1 class="sr" id="page-title">MemeLab</h1>
+<h1 class="sr" id="page-title">Solis</h1>
 <header class="top" id="top">
-  <a class="brand" href="#trade" aria-label="MemeLab, open the terminal">
-    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><g fill="currentColor"><path fill-rule="evenodd" d="M14 3a2 2 0 0 0 0 4h.5v7L3.9 30.7A4.8 4.8 0 0 0 8 38h24a4.8 4.8 0 0 0 4.1-7.3L25.5 14V7h.5a2 2 0 0 0 0-4H14Zm4 4v8l-5.1 8.1c2.1.6 4 .3 6.4-1.2 2.2-1.3 4.2-1.8 6.5-1L22 15V7H18ZM15.6 27.5c-2 0-2 5.5 0 5.5s2-5.5 0-5.5Zm8.8 0c-2 0-2 5.5 0 5.5s2-5.5 0-5.5Z"/><circle class="bubble" cx="32.5" cy="10.5" r="2.3"/><circle class="bubble" cx="8.5" cy="14.5" r="1.6"/></g></svg>
-    <b>Meme<span>Lab</span></b>
+  <a class="brand" href="#trade" aria-label="Solis, open the terminal">
+    <svg class="logo" id="logo" viewBox="0 0 544 158" aria-hidden="true"><defs><linearGradient id="sun-fill" gradientUnits="userSpaceOnUse" x1="-82.3" y1="56.8" x2="82.3" y2="-56.8"><stop class="sun-1"/><stop class="sun-2" offset=".45"/><stop class="sun-3" offset="1"/></linearGradient></defs>
+      <path class="letters" d="M77.6 30H29.05C10.15 30 0 40.15 0 59.05s10.15 29.05 29.05 29.05H54c5.97 0 10.85 4.88 10.85 10.85S59.97 109.8 54 109.8H2V128h52c18.9 0 29.05-10.15 29.05-29.05S72.9 69.9 54 69.9H29.05c-5.97 0-10.85-4.88-10.85-10.85s4.88-10.85 10.85-10.85H77.6ZM267 30h18.3v68.95c0 5.97 4.88 10.85 10.85 10.85H340V128h-43.95C277.15 128 267 117.85 267 98.95ZM355 30h18.3v98H355ZM467.2 30H418.65C399.75 30 389.6 40.15 389.6 59.05s10.15 29.05 29.05 29.05H443.6c5.97 0 10.85 4.88 10.85 10.85S449.57 109.8 443.6 109.8H391.6V128h52c18.9 0 29.05-10.15 29.05-29.05S462.5 69.9 443.6 69.9H418.65c-5.97 0-10.85-4.88-10.85-10.85s4.88-10.85 10.85-10.85H467.2Z"/><path class="caret" d="M486 126h58v12h-58Z"/>
+      <g fill="url(#sun-fill)" transform="translate(174 79) scale(.79)"><path class="rays" d="M-16.3-98.7L-5.1-99.9L10.4-74.3L-3-48.7L-14.6-46.6L-1.6-74.1ZM23.3-97.2L33.5-94.2L33-67.9L16-46.1L5.1-48.5L22.9-71.4ZM58.2-81.3L67-74.2L59.9-45.1L32.3-36.5L22.6-43.2L51.3-53.5ZM85.3-52.2L90.3-42.9L71.3-24.7L43.9-21.2L37.9-30.7L66.7-34.3ZM98.7-16.3L99.9-5.1L74.3 10.4L48.7-3L46.6-14.6L74.1-1.6ZM97.2 23.3L94.2 33.5L67.9 33L46.1 16L48.5 5.1L71.4 22.9ZM81.3 58.2L74.2 67L45.1 59.9L36.5 32.3L43.2 22.6L53.5 51.3ZM52.2 85.3L42.9 90.3L24.7 71.3L21.2 43.9L30.7 37.9L34.3 66.7ZM16.3 98.7L5.1 99.9L-10.4 74.3L3 48.7L14.6 46.6L1.6 74.1ZM-23.3 97.2L-33.5 94.2L-33 67.9L-16 46.1L-5.1 48.5L-22.9 71.4ZM-58.2 81.3L-67 74.2L-59.9 45.1L-32.3 36.5L-22.6 43.2L-51.3 53.5ZM-85.3 52.2L-90.3 42.9L-71.3 24.7L-43.9 21.2L-37.9 30.7L-66.7 34.3ZM-98.7 16.3L-99.9 5.1L-74.3-10.4L-48.7 3L-46.6 14.6L-74.1 1.6ZM-97.2-23.3L-94.2-33.5L-67.9-33L-46.1-16L-48.5-5.1L-71.4-22.9ZM-81.3-58.2L-74.2-67L-45.1-59.9L-36.5-32.3L-43.2-22.6L-53.5-51.3ZM-52.2-85.3L-42.9-90.3L-24.7-71.3L-21.2-43.9L-30.7-37.9L-34.3-66.7Z"/><path class="prompt" d="M-19.7-21.7 .2-.7-19.7 20.3-25.1 15.3-10-.7-25.1-16.7ZM-1 12.2h26.4v7.6H-1Z"/></g></svg>
   </a>
   <div class="top-title" id="top-title" aria-hidden="true"></div>
   <nav class="nav" aria-label="Main">
@@ -48,7 +49,7 @@
       <div class="tk" id="tk-head"></div>
       <div class="chart-box" id="chart-box">
         <div class="chart-bar" id="chart-bar"></div>
-        <div class="chart-stage" id="chart-stage"><div class="chart-canvas" id="chart" data-keep></div><div class="legend" id="chart-legend" aria-hidden="true"></div><div class="chart-note" id="chart-note" hidden></div></div>
+        <div class="chart-stage" id="chart-stage"><svg class="watermark" id="watermark" viewBox="0 0 544 158" aria-hidden="true"></svg><div class="chart-canvas" id="chart" data-keep></div><div class="legend" id="chart-legend" aria-hidden="true"></div><div class="chart-note" id="chart-note" hidden></div></div>
         <div class="replay" id="replay" hidden></div>
       </div>
       <dl class="tkp-facts" id="tk-facts" hidden></dl>
@@ -81,6 +82,6 @@
 <dialog class="palette" id="palette" aria-label="Search"><div id="palette-in"></div></dialog>
 <div class="menu" id="menu" role="menu" hidden></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
-<noscript><p style="padding:24px">MemeLab needs JavaScript to read live markets and keep your paper portfolio in this browser.</p></noscript>
+<noscript><p style="padding:24px">Solis needs JavaScript to read live markets and keep your paper portfolio in this browser.</p></noscript>
 </body>
 </html>

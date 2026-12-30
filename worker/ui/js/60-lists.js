@@ -52,7 +52,7 @@ function saveTrend(pool, rows) {
   if (trends.size > 80) trends.delete(trends.keys().next().value);
 }
 function railTrend(x,k) {
-  const values = DEMO ? window.MemeLabPractice?.mini(x.pool) : trends.get(x.pool);
+  const values = DEMO ? window.SolisPractice?.mini(x.pool) : trends.get(x.pool);
   const seen = samples.get(x.pool) || [];
   const recent = seen.slice(-50).map(row => row[1]);
   const points = values?.length > 2 ? [...values, x.price].filter(num) : recent.length > 5 && new Set(recent).size >= 3 ? recent : [];

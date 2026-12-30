@@ -1,13 +1,13 @@
 {
-  "name": "MemeLab paper terminal",
-  "short_name": "MemeLab",
+  "name": "Solis paper terminal",
+  "short_name": "Solis",
   "description": "Practice Solana memecoin trading with live market data and paper money.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#090b10",
-  "theme_color": "#090b10",
+  "background_color": "#0a0d15",
+  "theme_color": "#0a0d15",
   "categories": [
     "finance",
     "education"

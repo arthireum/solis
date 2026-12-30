@@ -11,16 +11,16 @@
   #rail-top { padding:14px var(--x) 8px; gap:11px; }
   .market-head h2,.order-title h2 { font-size:18px; }
   .market-head .ghost { color:var(--ink-3); width:28px; height:28px; font-size:15px; }
-  .market-head .ghost.on,.market-head .ghost:hover { color:var(--violet); }
+  .market-head .ghost.on,.market-head .ghost:hover { color:var(--accent); }
   .rail-tabs { display:grid; grid-template-columns: 1.55fr 1fr 36px 36px; gap:3px; align-items:center; }
   .rail-tabs button { display:flex; align-items:center; justify-content:center; gap:5px; color:var(--ink-3); font-weight:600; font-size:13px; border-radius:8px; height:34px; }
   .rail-tabs .i { font-size:14px; }
   .rail-tabs button:hover { background:var(--raise); color:var(--ink); }
-  .rail-tabs button.on { color:var(--violet); background:var(--violet-soft); }
+  .rail-tabs button.on { color:var(--accent); background:var(--accent-soft); }
   .rail-cols { display:grid; grid-template-columns:1fr var(--trend) var(--price); gap:9px; color:var(--ink-3); font-size:12px; font-weight:490; padding-top:1px; }
   .rail-cols span:nth-child(2) { text-align:center; }
   .rail-cols button { display:flex; align-items:center; justify-content:flex-end; gap:4px; white-space:nowrap; }
-  .rail-cols button:hover { color:var(--violet); }
+  .rail-cols button:hover { color:var(--accent); }
   .rail-cols button .i { font-size:10px; }
   .rail-list { scrollbar-width:none; }
   .rail-list::-webkit-scrollbar { display:none; }
@@ -28,8 +28,8 @@
   .rrow > .cover { z-index:2; }
   .rrow .zap { z-index:3; }
   .rrow:hover { background:var(--raise); }
-  .rrow.sel,.rrow.sel:hover { background:color-mix(in srgb,var(--violet) 7%,var(--surface)); box-shadow:inset 3px 0 0 var(--violet); }
-  .rrow.sel .who b { color:var(--violet); }
+  .rrow.sel,.rrow.sel:hover { background:color-mix(in srgb,var(--accent) 7%,var(--surface)); box-shadow:inset 3px 0 0 var(--accent); }
+  .rrow.sel .who b { color:var(--accent); }
   .rrow .who b { font-size:14px; font-weight:660; }
   .rrow .who small { font-size:12px; margin-top:2px; display:flex; gap:5px; align-items:center; }
   .rrow .who .i { color:var(--amber); font-size:10px; }
@@ -79,7 +79,7 @@
 @media (max-width:1310px) {
  .nav a .i { display:none; }
  .nav a { padding-inline:9px; }
- .brand b { font-size:20px; }
+ .brand { --logo:35px; }
  .top { padding-inline:12px; gap:10px; }
  .find { width:180px; }
  .rail { --x:11px; --trend:48px; --price:61px; }
@@ -113,7 +113,7 @@
 @media (min-width:821px) and (max-width:935px) {
  .nav a[href="#trenches"] { display:none; }
  .top-end [data-a=sound] { display:none; }
- .brand b { font-size:18px; }
+ .brand { --logo:31px; }
 }
 /* Replay controls: two tidy rows until the chart is wide enough for one. */
 @media (min-width:821px) and (max-width:1899px) and (min-height:501px) { .replay { gap:8px; } .replay .score { order:1; } .replay-row:nth-child(2) { order:2; width:100%; } .replay .four { flex:3; } .replay .four + .four { flex:2; } .replay .four > * { flex:1; } }
@@ -136,15 +136,15 @@
 @media (max-width: 820px), (max-width: 1020px) and (max-height: 500px) {
  :root { --gut:15px; }
  .top { background:var(--bg); gap:4px; padding-inline:var(--gut) 6px; }
- .top-title,.brand b { font-size:20px; }
- .top .brand .mark { width:29px; }
+ .top-title { font-size:20px; }
+ .brand { --logo:32px; }
  .top-end .ghost { width:34px; }
  .top .purse { width:34px; height:34px; padding:0; gap:0; margin:0; justify-content:center; }
  .top .purse b,.top .purse .i:last-child,body[data-view=portfolio] .top .purse { display:none; }
  .top-title { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
  .top-end .market-mode { gap:4px; }
  .top-end .market-mode { font-size:12px; padding-inline:5px; }
- .tabs .on,.tabs .on .i { color:var(--violet); }
+ .tabs .on,.tabs .on .i { color:var(--accent); }
  .tabs > * { font-size:12px; }
  .tabs { border:none; }
  .pressure { font-size:14px; }
@@ -164,9 +164,9 @@
  .top .purse { display:none; }
  .top-end .ghost { width:30px; }
  .top-end .market-mode > .i { display:none; }
- .top-title,.brand b { font-size:17px; }
+ .top-title { font-size:17px; }
  .tabs>* { font-size:11px; }
- .top .brand .mark { width:24px; }
+ .brand { --logo:27px; }
 }
 .bone { background:linear-gradient(100deg,var(--raise) 30%,var(--press) 46%,var(--raise) 60%); background-size:230% 100%; animation:loading 1.6s linear infinite; }
 @keyframes loading { to { background-position:230% 0; } }
@@ -174,7 +174,5 @@
 @keyframes appear { from {opacity:.52;} }
 .rrow:hover .pic,.lcard:hover .pic { transform:scale(1.07); }
 .pic { transition:transform .18s; }
-.brand:hover .bubble { animation:bubbles .9s ease-out infinite; }
-@keyframes bubbles { to { opacity:0; transform:translateY(-6px); } }
 .quiet-motion *,.quiet-motion *::before,.quiet-motion *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 

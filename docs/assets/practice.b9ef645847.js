@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 /*
- * MemeLab market data layer.
+ * Solis market data layer.
  *
  * This file runs in two places:
  *   1. on the server, placed ahead of worker/api.js
@@ -622,7 +622,7 @@ function createMockMarket({ now = () => Date.now(), epoch = Date.now(), outages 
       if ((m = r.match(/^\/pools\/multi\/(.+)$/))) return geckoList(m[1].split(',').map(byPool).filter(Boolean));
       if ((m = r.match(/^\/pools\/(\w+)\/ohlcv\/(\w+)$/))) { const c = byPool(m[1]); if (!c) return undefined; let list = candles(c, UNIT[m[2]] * Number(q.get('aggregate') || 1), Number(q.get('limit') || 100), Number(q.get('before_timestamp')) * 1000 || null); if (q.get('currency') === 'token') list = list.map(x => { const s = solPrice(x[0] * 1000); return [x[0], x[1] / s, x[2] / s, x[3] / s, x[4] / s, x[5]]; }); return { data: { id: 'x', type: 'ohlcv_request_response', attributes: { ohlcv_list: list } } }; }
       if ((m = r.match(/^\/pools\/(\w+)\/trades$/))) { const c = byPool(m[1]); return c ? { data: tape(c) } : undefined; }
-      if ((m = r.match(/^\/tokens\/(\w+)\/info$/))) { const c = lookup(m[1]); return c ? { data: { attributes: { address: c.mint, name: c.name, symbol: c.symbol, description: c.name + ' is a made-up coin from the MemeLab demo market.', gt_score: 40 + hash(c.seed, 17) * 50, holders: { count: holdersAt(c, t), distribution_percentage: { top_10: String(c.top10.toFixed(2)) } }, mint_authority: c.mintOn ? 'yes' : 'no', freeze_authority: c.freezeOn ? 'yes' : 'no' } } } : undefined; }
+      if ((m = r.match(/^\/tokens\/(\w+)\/info$/))) { const c = lookup(m[1]); return c ? { data: { attributes: { address: c.mint, name: c.name, symbol: c.symbol, description: c.name + ' is a made-up coin from the Solis demo market.', gt_score: 40 + hash(c.seed, 17) * 50, holders: { count: holdersAt(c, t), distribution_percentage: { top_10: String(c.top10.toFixed(2)) } }, mint_authority: c.mintOn ? 'yes' : 'no', freeze_authority: c.freezeOn ? 'yes' : 'no' } } } : undefined; }
     }
     if (u.host === 'api.jup.ag') {
       const r = p.replace('/tokens/v2', '');
@@ -658,7 +658,7 @@ const fetch = mock.fetch;
 const ASSETS = {};
 const simulation = (() => {
   /*
- * MemeLab server routes. worker/market.js is placed ahead of this file by scripts/assemble.mjs,
+ * Solis server routes. worker/market.js is placed ahead of this file by scripts/assemble.mjs,
  * together with the ASSETS table (page, styles, scripts, font and icons).
  *
  * Read-only. There is no wallet, no signing and no route that can move funds.
@@ -855,10 +855,10 @@ async function activity(env, owner) {
 const owners = env => String(env.AI_OWNER_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
 // Paid model calls run only for people you name. A signed-in visitor is not enough on a public site.
 function aiAccess(req, env) {
-  if (env.MEMELAB_STANDALONE) return { ok: false, status: 503, why: 'This site runs without a server, so it cannot call an AI for you.' };
+  if (env.SOLIS_STANDALONE) return { ok: false, status: 503, why: 'This site runs without a server, so it cannot call an AI for you.' };
   const id = req.headers.get('oai-authenticated-user-id'), allowed = owners(env);
   if (!id) return { ok: false, status: 401, why: 'Sign in to this site before using AI.' };
-  if (id === 'local-dev' && env.MEMELAB_LOCAL === '1') return { ok: true };
+  if (id === 'local-dev' && env.SOLIS_LOCAL === '1') return { ok: true };
   if (!allowed.length) return { ok: false, status: 403, why: 'AI calls are off until the site owner sets AI_OWNER_IDS.' };
   return allowed.includes(id) ? { ok: true } : { ok: false, status: 403, why: 'AI calls are limited to the site owner.' };
 }
@@ -888,7 +888,7 @@ const CSP = [
 function asset(path, req, env) {
   const a = ASSETS[path]; if (!a) return null;
   const headers = { 'content-type': a.type, 'x-content-type-options': 'nosniff', 'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' };
-  if (path === '/') { headers['referrer-policy'] = 'no-referrer'; if (String(env.MEMELAB_CSP || '').toLowerCase() !== 'off') headers['content-security-policy'] = CSP; }
+  if (path === '/') { headers['referrer-policy'] = 'no-referrer'; if (String(env.SOLIS_CSP || env.MEMELAB_CSP || '').toLowerCase() !== 'off') headers['content-security-policy'] = CSP; }
   if (a.etag) { headers.etag = a.etag; if (req.headers.get('if-none-match') === a.etag) return new Response(null, { status: 304, headers }); }
   const body = a.base64 ? Uint8Array.from(atob(a.base64), c => c.charCodeAt(0)) : a.text;
   return new Response(req.method === 'HEAD' ? null : body, { headers });
@@ -948,7 +948,7 @@ return {
 
 })();
 const known = (pool, run, none) => { const c = mock.byPool(pool); return c ? run(c) : none; };
-window.MemeLabPractice = {
+window.SolisPractice = {
   async request(path, opts) {
     await new Promise(r => setTimeout(r, 35));
     return simulation.fetch(new Request('https://practice.invalid' + path, opts), {});

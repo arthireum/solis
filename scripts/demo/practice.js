@@ -14,7 +14,7 @@ const simulation = (() => {
   //__local_api__
 })();
 const known = (pool, run, none) => { const c = mock.byPool(pool); return c ? run(c) : none; };
-window.MemeLabPractice = {
+window.SolisPractice = {
   async request(path, opts) {
     await new Promise(r => setTimeout(r, 35));
     return simulation.fetch(new Request('https://practice.invalid' + path, opts), {});

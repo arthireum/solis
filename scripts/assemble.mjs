@@ -79,8 +79,8 @@ export function site(address = '') {
   // The worker sends the content policy as a header. A plain host cannot, so it travels in the page.
   const rpcs = api.match(/const PUBLIC_RPCS = \[(.*?)\]/)[1].replaceAll("'", '').split(', ');
   const policy = JSON.parse(api.match(/const CSP = (\[[\s\S]*?\])\.join/)[1]).map(rule => rule.startsWith('connect-src') ? rule + ' ' + rpcs.join(' ') : rule).join('; ');
-  const title = 'MemeLab: paper trade Solana memecoins', about = 'Practice with $10,000 in paper cash. Your buys lift the candle and your sells drop it. No wallet, no real money.';
-  const preview = [`<meta property="og:type" content="website">`, `<meta property="og:site_name" content="MemeLab">`, `<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${about}">`, `<meta property="og:image" content="${home}preview.jpg">`, `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`, `<meta name="twitter:card" content="summary_large_image">`,
+  const title = 'Solis: paper trade Solana memecoins', about = 'Practice with $10,000 in paper cash. Your buys lift the candle and your sells drop it. No wallet, no real money.';
+  const preview = [`<meta property="og:type" content="website">`, `<meta property="og:site_name" content="Solis">`, `<meta property="og:title" content="${title}">`, `<meta property="og:description" content="${about}">`, `<meta property="og:image" content="${home}preview.jpg">`, `<meta property="og:image:width" content="1200">`, `<meta property="og:image:height" content="630">`, `<meta name="twitter:card" content="summary_large_image">`,
     ...(home ? [`<meta property="og:url" content="${home}">`, `<link rel="canonical" href="${home}">`] : [])].join('\n');
   files['index.html'] = Buffer.from(page.replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${policy}">\n<meta name="referrer" content="no-referrer">`)
     .replace(/(<meta name="description"[^>]*>)/, (_, tag) => tag + '\n' + preview).replace(/(href|src)="\/(?=[\w])/g, '$1="'));

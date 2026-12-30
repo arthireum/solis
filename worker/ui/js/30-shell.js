@@ -59,11 +59,11 @@ act.more = () => openSheet('more', () => sheetFrame('More', html`<div class="lis
   ${!phone.matches && window.innerWidth <= 935 ? html`<a href="#trenches" data-a="leave">${icon('shovel')}<b>Trenches</b><small>Follow new launches and migrations</small></a>` : ''}
   <a href="#activity" data-a="leave">${icon('receipt')}<b>Activity</b><small>Orders, alerts and fills</small></a>
   <a href="#trackers" data-a="leave">${icon('binoculars')}<b>Public activity</b><small>Read-only address lookup</small></a>
-  <a href="#research" data-a="leave">${icon('flask')}<b>Research</b><small>Hand a coin to Grok or Claude</small></a>
+  <a href="#research" data-a="leave">${icon('sparkle')}<b>Research</b><small>Hand a coin to Grok or Claude</small></a>
   <a href="#prefs" data-a="leave">${icon('tune')}<b>Preferences</b><small>Orders, fees, look, backup</small></a>
   <button data-a="alerts">${icon('bell')}<b>Alerts</b><small>${engine.S.alerts.filter(a => !a.hit).length} waiting</small></button></div>`));
 act.leave = el => { closeSheet(); location.hash = el.getAttribute('href'); };
-function setTitle() { const x = now.view === 'trade' && engine.paper(current()); document.title = x?.price ? x.symbol + ' ' + (prefs().unit === 'cap' ? money(x.cap) : priceText(x.price)) + ' ' + pct(x.c1) + ' | MemeLab' : (now.view && now.view !== 'trade' ? TITLES[now.view] + ' | ' : '') + 'MemeLab paper terminal'; }
+function setTitle() { const x = now.view === 'trade' && engine.paper(current()); document.title = x?.price ? x.symbol + ' ' + (prefs().unit === 'cap' ? money(x.cap) : priceText(x.price)) + ' ' + pct(x.c1) + ' | Solis' : (now.view && now.view !== 'trade' ? TITLES[now.view] + ' | ' : '') + 'Solis paper terminal'; }
 
 /* ---------- sound, touch, system notices ---------- */
 // A short local sprite, decoded once on a gesture. Samples share one volume control.
@@ -106,7 +106,7 @@ const buzz = p => { if (prefs().haptics) try { navigator.vibrate?.(p); } catch {
 let worker = null;
 function notice(title, body, pool) {
   if (!prefs().notify || !document.hidden || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  const o = { body, icon: '/icon-192.png', tag: 'memelab-' + (pool || 'note'), data: { hash: pool ? '#t-' + pool : '' } };
+  const o = { body, icon: 'icon-192.png', tag: 'solis-' + (pool || 'note'), data: { hash: pool ? '#t-' + pool : '' } };
   try { if (worker) worker.showNotification(title, o).catch(() => {}); else new Notification(title, o); } catch { /* blocked by the browser */ }
 }
 

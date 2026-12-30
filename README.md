@@ -1,30 +1,32 @@
-# MemeLab 4
+![Solis: paper trade Solana memecoins](worker/ui/assets/preview.jpg)
 
-**[Open MemeLab](https://arthireum.github.io/solis/)**
+# Solis
 
-MemeLab lets you practice trading Solana memecoins with **$10,000 in paper cash**. There is no wallet connection, key entry, signing, deposit or transaction submission. The optional public address viewer can only read on-chain activity.
+Solis lets you practice trading Solana memecoins with **$10,000 in paper cash**. There is no wallet connection, key entry, signing, deposit or transaction submission. The optional public address viewer can only read on-chain activity.
 
 ## Quick start
 
-Open the hosted terminal for live prices. To run your own copy, extract the whole archive and use **Node.js 18.17 or newer**. The build has no external package dependencies. On Windows, double-click `Start-MemeLab.cmd`. On any platform run the following command from the project folder.
+To run it with live prices, download the whole project and use **Node.js 18.17 or newer**. The build has no external package dependencies. On Windows, double-click `Start-Solis.cmd`. On any platform run the following command from the project folder.
 
 ```sh
 npm run dev
 ```
 
-Open [MemeLab on this computer](http://127.0.0.1:8787/) in a browser. The local server only listens on this computer. Keep the terminal open during practice and press Ctrl+C to stop it. It rebuilds on refresh after you edit a worker source file.
+Open [Solis on this computer](http://127.0.0.1:8787/) in a browser. The local server only listens on this computer. Keep the terminal open during practice and press Ctrl+C to stop it. It rebuilds on refresh after you edit a worker source file.
 
-For offline use, open **MemeLab-Demo.html** from the portable ZIP in a desktop browser. That file includes the chart library, sample coins, sounds and artwork. The hosted **Demo market** option uses the same simulator. Some browsers restrict saving data for local files. Use the local server if this happens.
+For offline use, open **Solis-Demo.html** in a desktop browser. That file includes the chart library, sample coins, sounds and artwork. The **Demo market** in the full version uses the same simulator. Some browsers restrict saving data for local files. Use the local server if this happens.
 
 ## The website
 
-GitHub Pages serves the `docs` folder of the `main` branch at [arthireum.github.io/solis](https://arthireum.github.io/solis/). After changing anything under `worker/`, rebuild that folder, then commit and push. GitHub puts the new version online within a few minutes.
+The finished website is in the `docs` folder. It goes online when you switch on GitHub Pages: open **Settings → Pages**, choose **Deploy from a branch**, pick `main` and `/docs`, and press **Save**. The address is then `https://arthireum.github.io/solis/`.
+
+After changing anything under `worker/`, rebuild that folder, then commit and push.
 
 ```sh
 npm run pages
 ```
 
-To set this up in a copy of the repository, put your own address into the `pages` script in `package.json`. Then open **Settings → Pages**, choose **Deploy from a branch**, and pick `main` and `/docs`.
+In a copy of the repository, or with a domain of your own, put your address into the `pages` script in `package.json` first.
 
 For any other web host, run `npm run site -- --url https://your-address.example/` and upload the `dist/site` folder. It is plain files and works at any address or inside a sub-folder. No server has to run behind it.
 
@@ -50,7 +52,7 @@ Three things work differently without a server:
 - **Small tags with a dollar amount** mark large trades by other people. Tap one, or one of your own bubbles, to read it.
 - Drag a stop, target, order or alert line to move it. Right-click, or press and hold on a phone, to act on a price.
 
-MemeLab looks at the device and picks a phone, tablet or computer layout by itself. **Preferences → Appearance** shows which one it chose.
+Solis looks at the device and picks a phone, tablet or computer layout by itself. **Preferences → Appearance** shows which one it chose.
 
 ## Prices and fills
 
@@ -74,7 +76,17 @@ On a first visit with no saved account or selected token, a failed or slow disco
 
 ## Backups and migration
 
+Solis was called MemeLab before version 4.2. Portfolios carry over at the same site address, and backups made under the old name still restore. The two storage names below stay as they were for that reason.
+
 Your browser saves the live paper ledger under `memelab-v1` and demo under `memelab-practice-v3`. A new site address, device or browser starts with its own portfolio. To move an earlier account, export its JSON backup from **Preferences → Data**, select **Live market** in this version and restore the file. Restore replaces the selected local account after confirmation. Save a backup first if you want to keep both. New backups identify the market they belong to.
+
+## The logo
+
+The sun stands in for the O, and its middle is a command prompt. The site takes its look from it: navy `#0a0d15`, white letters, and an orange that runs from `#f45b0c` to `#f8ad17`. Orange marks what is selected or can be pressed, yellow asks for care, and green and red are kept for prices.
+
+- `worker/ui/assets/logo.svg` is the logo as a vector, so it stays sharp at any size. The page header carries the same paths, and the chart watermark and the share picture reuse them.
+- `icon.svg` is the version for browser tabs, with eight rays and no prompt, because sixteen rays blur at that size.
+- The colours are at the top of `worker/ui/styles/1-base.css`.
 
 ## Development
 
@@ -82,7 +94,7 @@ Your browser saves the live paper ledger under `memelab-v1` and demo under `meme
 | --- | --- |
 | `npm run dev` | Runs the live worker on loopback. |
 | `npm run demo` | Runs the demo locally with live API routes disabled. |
-| `npm test` | Runs the 77 build, chart, market data, ledger and standalone site checks with mocked providers. |
+| `npm test` | Runs the 79 build, chart, market data, ledger and standalone site checks with mocked providers. |
 | `npm run preview` | Writes the standalone demo to `dist/preview.html`. |
 | `npm run pages` | Writes the website to `docs` for GitHub Pages. |
 | `npm run site` | Writes the website to `dist/site` for any other host. |
