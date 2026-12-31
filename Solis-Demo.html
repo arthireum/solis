@@ -4233,13 +4233,13 @@ const Chart = (() => {
     }
     if (c.lines && p) for (const rule of p.exits || []) if (!rule.done) {
       const sl = rule.type === 'sl', trail = rule.type === 'trail', head = sl ? 'SL ' : trail ? 'Trail ' : 'TP ', full = sl ? 'Stop loss' : trail ? 'Trailing stop' : 'Take profit', part = rule.sell < 100 ? 'Sell ' + rule.sell + '%' : small ? '' : 'Sell all', price = trail ? (rule.high || p.entry) * (1 - rule.at / 100) : p.entry * (1 + (sl ? -1 : 1) * rule.at / 100), rest = () => p.exits.filter(e => !e.done && e.id !== rule.id), waits = !sl && !trail && seen >= price && real?.price < price;
-      out.push({ id: 'x' + rule.id, price, color: sl ? '--down' : trail ? '--amber' : '--up', ink: sl ? '--down-ink' : trail ? '--bg' : '--up-ink', name: head + (rule.type === 'tp' ? '+' : MINUS) + +rule.at.toFixed(1) + '%', value: part, near: .55,
+      out.push({ id: 'x' + rule.id, price, color: sl ? '--down' : trail ? '--amber' : '--up', ink: sl ? '--down-ink' : trail ? '--bg' : '--up-ink', name: head + (rule.type === 'tp' ? '+' : MINUS) + +rule.at.toFixed(1) + '%', value: part, near: .55, edge: true,
         moved: trail ? null : q => head + pct((q / p.entry - 1) * 100), set: trail ? null : q => { const move = (q / p.entry - 1) * 100; if (sl ? move >= 0 || move <= -100 : move <= 0) throw Error(sl ? 'A stop loss has to sit below your average entry.' : 'A take profit has to sit above your average entry.'); rule.at = Math.max(.1, +Math.abs(move).toFixed(1)); engine.setExits(p.pool, p.exits.filter(e => !e.done)); return full + ' moved to ' + pct(move); },
         cut: () => { const was = p.exits.map(e => ({ ...e })); engine.setExits(p.pool, rest()); return { text: full + ' removed', undo: () => { if (S.positions[p.pool]) S.positions[p.pool].exits = was; } }; },
         tell: () => [{ head: full + ' at ' + said(price) }, { head: 'Sells ' + (rule.sell < 100 ? rule.sell + '%' : 'everything') + (sl || trail ? ' if the price falls here.' : ' when the price gets here.') + (trail ? ' It follows the price up and never moves down.' : ' Drag it to move it.') }, waits && { head: 'Only your own buy has pushed the price past it. It waits for other people to get there.' }, { text: 'Edit', icon: 'edit', run: () => act['exits-pos']({ dataset: { p: p.pool } }) }] });
     }
     if (c.lines) for (const o of S.limits) if (o.pool === now.pool && o.status === 'Working') {
-      const buy = o.side === 'buy', kind = buy ? (o.when === 'gte' ? 'Buy stop' : 'Buy limit') : o.when === 'lte' ? 'Sell stop' : 'Sell limit', much = buy ? hide(usd(o.amount)) : o.pct ? o.pct + '%' : ''; out.push({ id: 'o' + o.id, price: o.limit, color: '--blue', ink: '--bg', name: small ? (buy ? 'Buy' : 'Sell') : kind, value: much, near: .4,
+      const buy = o.side === 'buy', kind = buy ? (o.when === 'gte' ? 'Buy stop' : 'Buy limit') : o.when === 'lte' ? 'Sell stop' : 'Sell limit', much = buy ? hide(usd(o.amount)) : o.pct ? o.pct + '%' : ''; out.push({ id: 'o' + o.id, price: o.limit, color: '--blue', ink: '--bg', name: small ? (buy ? 'Buy' : 'Sell') : kind, value: much, near: .4, edge: true,
         set: q => { o.limit = q; const x = current(); if (x?.price) o.when = q <= engine.paper(x).price ? 'lte' : 'gte'; return 'Order moved to ' + said(q); }, cut: () => { engine.cancel(o.id); return { text: 'Order canceled', undo: () => { o.status = 'Working'; delete o.lastError; } }; },
         tell: () => [{ head: kind + ' at ' + said(o.limit) }, { head: (buy ? 'Buys ' : 'Sells ') + much + (o.when === 'lte' ? ' if the price falls here.' : ' when the price gets here.') + ' Drag it to move it.' }] });
     }
@@ -4255,10 +4255,11 @@ const Chart = (() => {
   }
   // Where everything goes this frame. A label sits at the left edge, on its own line. If another one is in the way it steps just
   // over or under it, in the order of the lines, and a short stroke leads to its line. Failing that it moves right, then further off.
+  // Your average prices and your orders are never out of sight: past the top or the bottom, the label waits there with an arrow.
   function plan(g, area) {
     const tall = phone.matches ? 20 : 19, last = area.width * (phone.matches ? .8 : .6), hit = (a, b, c, d) => board.taken.find(p => a < p[2] && c > p[0] && b < p[3] && d > p[1]); board.taken = [board.words, [0, area.height - 32, 48, area.height], ...(Admin.covers ? [Admin.covers] : [])];
     for (const l of order) {
-      const s = l.spec, moving = drag?.spec.id === s.id && drag.at, y = main.priceToCoordinate(toAxis(moving || s.price)); l.y = y; l.box = l.cross = null; if (!num(y)) continue; l.off = y < 0 ? -1 : y > area.height ? 1 : 0; if (l.off && !s.pin) continue;
+      const s = l.spec, moving = drag?.spec.id === s.id && drag.at, y = main.priceToCoordinate(toAxis(moving || s.price)); l.y = y; l.box = l.cross = null; if (!num(y)) continue; l.off = y < 0 ? -1 : y > area.height ? 1 : 0; if (l.off && !s.pin && !s.edge) continue;
       l.name = moving && s.moved ? s.moved(moving) : s.name; l.value = moving && s.moved ? '' : (l.off ? (l.off < 0 ? '↑ ' : '↓ ') : '') + (s.value || ''); g.font = `700 10.5px ${FONT}`; l.w1 = g.measureText(l.name).width + 12; g.font = `650 10.5px ${FONT}`; l.w2 = l.value.trim() ? g.measureText(l.value).width + 12 : 0; l.w3 = s.cut && !R.on ? (phone.matches ? 22 : 18) : 0;
       const w = l.w1 + l.w2 + l.w3, half = tall / 2, low = half + 1, deep = area.height - low, on = clamp(y, low, deep), at = (x, q) => hit(x, q - half, x + w, q + half), fits = (x, q) => q >= low && q <= deep && x + w <= last && !at(x, q); let x = 6, cy = on; const first = at(x, on);
       if (first) {
@@ -4307,7 +4308,7 @@ const Chart = (() => {
   const rails = {
     host: null, attached(p) { this.host = p; }, detached() { this.host = null; }, updateAllViews() {}, priceAxisViews() { return this.scale ||= [timer]; },
     paneViews() { return this.views ||= [layer('bottom', (g, a) => { plan(g, a); zone(g, a); }), layer('normal', rules), layer('top', (g, a) => { dots.paint(g, a); labels(g); })]; },
-    // Lines close to the candles are kept in view. One that is far off must not squash the chart, so it stays out until the price gets nearer.
+    // Lines close to the candles are kept in view. One that is far off must not squash the chart, so only its label stays, at the edge.
     autoscaleInfo(from, to) {
       const a = Math.max(0, Math.floor(from)), b = Math.min(view.length - 1, Math.ceil(to)); if (b < a || !order.length) return null; let lo = Infinity, hi = 0; for (let i = a; i <= b; i++) { if (view[i][3] < lo) lo = view[i][3]; if (view[i][2] > hi) hi = view[i][2]; } lo *= drawnK; hi *= drawnK; const span = hi - lo || hi * .02; let min = lo, max = hi;
       for (const l of order) { const s = l.spec, v = toAxis(s.price), most = span * (s.near || 0) * (l.kept ? 1.3 : 1); l.kept = !!s.near && v >= lo - most && v <= hi + most; if (l.kept) { min = Math.min(min, v); max = Math.max(max, v); } } return min < lo || max > hi ? { priceRange: { minValue: min, maxValue: max } } : null;
@@ -4328,7 +4329,7 @@ const Chart = (() => {
       if (hit) { drag = { ...hit, at: null, y: e.clientY }; $('chart-tip').hidden = true; chart.applyOptions({ handleScroll: false, handleScale: false, crosshair: { mode: 2 }, trackingMode: { exitMode: 0 } }); box.setPointerCapture(e.pointerId); e.stopPropagation(); buzz(8); return; }
       if (e.pointerType !== 'mouse') press = { x: e.clientX, y: e.clientY, t: setTimeout(() => { press = null; buzz(14); menuAt(priceAt(e), e); }, 520) };
     }, true);
-    box.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.t); press = null; } if (drag) { const p = (drag.at || Math.abs(e.clientY - drag.y) > 3) && priceAt(e); if (p) { drag.at = p; drag.line.applyOptions({ price: toAxis(p) }); repaint(); } e.stopPropagation(); } else if (e.pointerType === 'mouse') { const p = spot(e); box.style.cursor = crossAt(p) ? 'pointer' : near(e) ? 'ns-resize' : labelAt(p, 1) || markAt(p, -5) ? 'pointer' : ''; } }, true);
+    box.addEventListener('pointermove', e => { if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(press.t); press = null; } if (drag) { const move = e.clientY - drag.y, p = (drag.off ? -drag.off * move > 8 : drag.at || Math.abs(move) > 3) && priceAt(e); if (p || drag.at) { drag.at = p || null; drag.line.applyOptions({ price: toAxis(p || drag.spec.price) }); repaint(); } e.stopPropagation(); } else if (e.pointerType === 'mouse') { const p = spot(e); box.style.cursor = crossAt(p) ? 'pointer' : near(e) ? 'ns-resize' : labelAt(p, 1) || markAt(p, -5) ? 'pointer' : ''; } }, true);
     box.addEventListener('touchmove', e => { if (drag && e.cancelable) e.preventDefault(); }, { passive: false }); // the page must not scroll along
     const end = () => { if (press) { clearTimeout(press.t); press = null; } if (!drag) return; const d = drag; drag = null; chart.applyOptions(reach());
       setTimeout(() => { if (drag || !chart) return; chart.applyOptions({ crosshair: { mode: 0 }, trackingMode: { exitMode: 1 } }); if (!canHover.matches) chart.clearCrosshairPosition(); }, 60); // after the chart has seen the finger go, or its crosshair stays behind
@@ -5419,7 +5420,7 @@ const GUIDE = [
     [html`<i class="key k-entry"></i>`, 'Avg entry', 'What you paid per coin on average, fees included. While the price is above this line you are up, below it you are down.'],
     [html`<i class="key k-exit"></i>`, 'Avg exit', 'What you got per coin on average for the part you sold, after fees. Above your entry means you sold at a profit.'],
     [html`<i class="key k-zone"></i>`, 'Green or red area', 'The gap between your entry and the price. Green while you are up, red while you are down.'],
-    [html`<i class="key k-lines"></i>`, 'TP and SL', 'Take profit and stop loss: prices where Solis sells for you. Drag a label to move it, press the × to remove it.'],
+    [html`<i class="key k-lines"></i>`, 'TP and SL', 'Take profit and stop loss: prices where Solis sells for you. Drag a label to move it, press the × to remove it. An arrow means the price is above or below what the chart shows.'],
     [html`<i class="key"><b class="amber">DEV</b></i>`, 'The creator', 'A trade by the wallet that launched the coin. Some apps write DB when it buys and DS when it sells. A creator dumping coins is a warning.'],
     [html`<i class="key k-peak"></i>`, 'ATH', 'All-time high, the highest price the coin has reached, and how far below it you are now.'],
     [html`<i class="key k-goal"></i>`, 'Purple line', 'Where the admin panel is taking the price. ADMIN on the chart and in the trades list marks a whale you sent.'],

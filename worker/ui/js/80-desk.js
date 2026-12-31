@@ -101,7 +101,7 @@ const GUIDE = [
     [html`<i class="key k-entry"></i>`, 'Avg entry', 'What you paid per coin on average, fees included. While the price is above this line you are up, below it you are down.'],
     [html`<i class="key k-exit"></i>`, 'Avg exit', 'What you got per coin on average for the part you sold, after fees. Above your entry means you sold at a profit.'],
     [html`<i class="key k-zone"></i>`, 'Green or red area', 'The gap between your entry and the price. Green while you are up, red while you are down.'],
-    [html`<i class="key k-lines"></i>`, 'TP and SL', 'Take profit and stop loss: prices where Solis sells for you. Drag a label to move it, press the × to remove it.'],
+    [html`<i class="key k-lines"></i>`, 'TP and SL', 'Take profit and stop loss: prices where Solis sells for you. Drag a label to move it, press the × to remove it. An arrow means the price is above or below what the chart shows.'],
     [html`<i class="key"><b class="amber">DEV</b></i>`, 'The creator', 'A trade by the wallet that launched the coin. Some apps write DB when it buys and DS when it sells. A creator dumping coins is a warning.'],
     [html`<i class="key k-peak"></i>`, 'ATH', 'All-time high, the highest price the coin has reached, and how far below it you are now.'],
     [html`<i class="key k-goal"></i>`, 'Purple line', 'Where the admin panel is taking the price. ADMIN on the chart and in the trades list marks a whale you sent.'],

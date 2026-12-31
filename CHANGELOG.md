@@ -26,6 +26,7 @@
 - After refreshing the page on a coin, the demo chart often stood still and only caught up every few seconds. It now follows every trade from the start.
 - Refreshing the offline demo on a coin squeezed hundreds of hair-thin candles into the chart. It now opens at the normal zoom.
 - On a phone, a very large profit was cut off in the position strip. It now gets the most room.
+- A take profit, stop loss or limit order far from the price was nowhere on the chart. Its label now waits at the edge, with an arrow.
 
 ## 4.4.0
 
