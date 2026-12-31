@@ -1,0 +1,29 @@
+/* Screen privacy and April Fools share controls in the market picker and Preferences. */
+.display-option { cursor:pointer; gap:13px; padding:13px 0; }
+.display-option .display-icon { display:grid; place-items:center; width:38px; height:38px; border-radius:11px; flex:none; color:var(--ink-2); background:var(--raise); font-size:20px; }
+.display-option:has(input:checked) .display-icon { color:var(--accent); background:var(--accent-soft); }
+.display-copy { min-width:0; flex:1; line-height:1.35; }
+.display-copy b { font-size:15px; }
+.display-copy small { margin-top:3px; font-size:13px; font-weight:450; }
+.display-option .switch { min-height:42px; display:flex; }
+.display-options .switch input { width:40px; height:24px; border-radius:20px; cursor:pointer; flex-shrink:0; }
+.display-options .switch input::after { width:18px; height:18px; }
+.display-options .switch input:checked::after { transform:translateX(16px); }
+.display-options .switch input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.sheet-body .display-options { margin-top:4px; border-top:1px solid var(--line); }
+.sheet-body .display-option:last-child { border-bottom:0; }
+.nav .i, .tabs .i { overflow:visible; }
+@media(max-width: 390px) {
+  .tkp-bar .market-mode .i:first-child { display:none; }
+  .tkp-bar .market-mode { padding-inline:5px; }
+  .tkp-name b { font-size:16px; }
+}
+@media(max-width: 355px) {
+  .tkp-bar .ghost { width:32px; }
+  .tkp-bar .market-mode { font-size:11px; }
+}
+/* Keep typed tickers off a shared screen too. */
+.private-search { -webkit-text-security:disc; }
+@supports not (-webkit-text-security:disc) {
+  .private-search:not(:placeholder-shown) { color:transparent; caret-color:var(--ink); }
+}

@@ -50,21 +50,21 @@ function openCoin(x, replace) {
 act.coin = el => { closeSheet(); closePalette(); const x = Q.get(el.dataset.p) || engine.S.positions[el.dataset.p] || engine.S.watch[el.dataset.p] || { pool: el.dataset.p, mint: el.dataset.m }; openCoin(x); };
 act.back = () => go(now.list || 'discover');
 
-const TABS = [['trade','Terminal','candles'], ['discover', 'Discover', 'compass'], ['trenches', 'Trenches', 'shovel'], ['portfolio', 'Portfolio', 'wallet'], ['more', 'More', 'more']];
+const TABS = [['trade','Terminal','candles'], ['discover', 'Discover', 'compass'], ['trenches', 'Trenches', 'rocket'], ['portfolio', 'Portfolio', 'pie'], ['more', 'More', 'more']];
 function drawTabs() {
   const more = ['activity', 'trackers', 'research', 'prefs'].includes(now.view);
-  paint($('tabs'), TABS.map(([v, label, ic]) => { const on = v === 'more' ? more : v === now.view; return v === 'more' ? html`<button data-a="more" class="${on ? 'on' : ''}">${icon('more')}<span>${label}</span></button>` : html`<a href="#${v}" class="${on ? 'on' : ''}" ${on ? raw('aria-current="page"') : ''}>${icon(on && ic !== 'candles' ? ic + '-on' : ic)}<span>${label}</span></a>`; }));
+  paint($('tabs'), TABS.map(([v, label, ic]) => { const on = v === 'more' ? more : v === now.view; return v === 'more' ? html`<button data-a="more" class="${on ? 'on' : ''}">${icon('more')}<span>${label}</span></button>` : html`<a href="#${v}" class="${on ? 'on' : ''}" ${on ? raw('aria-current="page"') : ''}>${icon(on ? ic + '-on' : ic)}<span>${label}</span></a>`; }));
 }
 act.more = () => openSheet('more', () => sheetFrame('More', html`<div class="list-menu">
-  ${!phone.matches && window.innerWidth <= 935 ? html`<a href="#trenches" data-a="leave">${icon('shovel')}<b>Trenches</b><small>Follow new launches and migrations</small></a>` : ''}
+  ${!phone.matches && window.innerWidth <= 935 ? html`<a href="#trenches" data-a="leave">${icon('rocket')}<b>Trenches</b><small>Follow new launches and migrations</small></a>` : ''}
   <a href="#activity" data-a="leave">${icon('receipt')}<b>Activity</b><small>Orders, trades and alerts</small></a>
   <button data-a="guide">${icon('info')}<b>How to read the trading screen</b><small>Lines, marks and numbers in plain words</small></button>
   <a href="#trackers" data-a="leave">${icon('binoculars')}<b>Public activity</b><small>Read-only address lookup</small></a>
   <a href="#research" data-a="leave">${icon('sparkle')}<b>Research</b><small>Hand a coin to Grok or Claude</small></a>
-  <a href="#prefs" data-a="leave">${icon('tune')}<b>Preferences</b><small>Orders, fees, look, backup</small></a>
+  <a href="#prefs" data-a="leave">${icon('tune')}<b>Preferences</b><small>Privacy, display, orders and backup</small></a>
   <button data-a="alerts">${icon('bell')}<b>Alerts</b><small>${engine.S.alerts.filter(a => !a.hit).length} waiting</small></button></div>`));
 act.leave = el => { closeSheet(); location.hash = el.getAttribute('href'); };
-function setTitle() { const x = now.view === 'trade' && engine.paper(current()); document.title = x?.price ? x.symbol + ' ' + (prefs().unit === 'cap' ? money(x.cap) : priceText(x.price)) + ' ' + pct(x.c1) + ' | Solis' : (now.view && now.view !== 'trade' ? TITLES[now.view] + ' | ' : '') + 'Solis paper terminal'; }
+function setTitle() { const x = now.view === 'trade' && engine.paper(current()); document.title = x?.price ? ticker(x) + ' ' + (prefs().unit === 'cap' ? money(x.cap) : priceText(x.price)) + ' ' + pct(x.c1) + ' | Solis' : (now.view && now.view !== 'trade' ? TITLES[now.view] + ' | ' : '') + modeText('Solis paper terminal', 'Solis'); }
 
 /* ---------- sound, touch, system notices ---------- */
 // A short local sprite, decoded once on a gesture. Samples share one volume control.
@@ -129,18 +129,18 @@ setInterval(() => { const t = Date.now(), keep = slips.filter(s => s.ends > t ||
 // Every fill prints a paper receipt.
 function receipt(s) {
   const t = s.trade, sell = t.side === 'sell', x = Q.get(t.pool) || {}, roi = sell && t.basis > 0 ? t.pnl / t.basis * 100 : null, gone = t.reason === 'Written off';
-  return html`<div class="toast paper" data-k="${s.id}">${coinPic({ mint: t.mint, symbol: t.symbol, icon: x.icon }, 34)}<div><b>${gone ? 'Wrote off ' : sell ? (s.closed ? 'Sold all ' : 'Sold ') : 'Bought '}${t.symbol}</b>${gone ? html`<small>No liquidity was left to sell into</small>` : html`<small>${phone.matches ? money(t.quantity * t.fill) : usd(t.quantity * t.fill)} at ${num(t.cap) ? money(t.cap) + ' MC' : raw(priceText(t.fill))}${s.why ? ', ' + s.why.toLowerCase() : ''}</small><small>Fees ${usd(t.fee + (t.network || 0))}, ${Math.abs(t.moved || 0) >= 1 ? 'moved the price ' + pct(t.moved) : 'price impact ' + t.impact.toFixed(t.impact < 1 ? 2 : 1) + '%'}${s.took && Math.abs(t.moved || 0) < 1 ? ', filled in ' + (s.took / 1000).toFixed(2) + 's' : ''}</small>`}</div>
+  return html`<div class="toast paper" data-k="${s.id}">${coinPic({ mint: t.mint, symbol: t.symbol, icon: x.icon }, 34)}<div><b>${gone ? 'Wrote off ' : sell ? (s.closed ? 'Sold all ' : 'Sold ') : 'Bought '}${ticker(t)}</b>${gone ? html`<small>No liquidity was left to sell into</small>` : html`<small>${phone.matches ? money(t.quantity * t.fill) : usd(t.quantity * t.fill)} at ${num(t.cap) ? money(t.cap) + ' MC' : raw(priceText(t.fill))}${s.why ? ', ' + s.why.toLowerCase() : ''}</small><small>Fees ${usd(t.fee + (t.network || 0))}, ${Math.abs(t.moved || 0) >= 1 ? 'moved the price ' + pct(t.moved) : 'price impact ' + t.impact.toFixed(t.impact < 1 ? 2 : 1) + '%'}${s.took && Math.abs(t.moved || 0) < 1 ? ', filled in ' + (s.took / 1000).toFixed(2) + 's' : ''}</small>`}</div>
     ${sell ? html`<div class="slip-pnl ${tone(t.pnl)}"><b>${gain(t.pnl)}</b><small>${pct(roi)}</small></div>` : ''}<div class="slip-go">${sell && s.closed ? html`<button data-a="share" data-m="${t.mint}">Share</button>` : now.pool !== t.pool || now.view !== 'trade' ? html`<button data-a="coin" data-p="${t.pool}">View</button>` : ''}<button data-a="drop" data-id="${s.id}" aria-label="Dismiss">${icon('x')}</button></div></div>`;
 }
-const oops = (e, fix) => { toast(e.message || String(e), { kind: 'bad', ...(fix ? { do: fix, ms: 6000 } : {}) }); chime.no(); buzz([20, 40, 20]); };
+const oops = (e, fix) => { toast(cashError(e.message || String(e)), { kind: 'bad', ...(fix ? { do: fix, ms: 6000 } : {}) }); chime.no(); buzz([20, 40, 20]); };
 
 function addLog(kind, text, x = {}, more = {}) { engine.S.log.unshift({ t: Date.now(), kind, text, pool: x.pool, mint: x.mint, symbol: x.symbol, ...more }); engine.S.log.length = Math.min(engine.S.log.length, 120); }
 const unread = () => engine.S.log.filter(l => l.t > (engine.S.seen || 0) && l.kind !== 'fill').length;
 function onEngine(type, e) {
   if (type === 'fill') { const t = e.trade; addLog('fill', t.reason === 'Written off' ? 'Wrote off ' + t.symbol : (t.side === 'buy' ? 'Bought ' : 'Sold ') + usd(t.quantity * t.fill) + ' of ' + t.symbol, t, { pnl: t.pnl, why: t.reason }); if (t.side === 'buy') chime.buy(); else t.pnl > 0 ? chime.win() : chime.loss(); buzz(t.side === 'buy' ? 12 : [12, 30, 12]); fillShown(t); }
-  if (type === 'order' || type === 'exit') { const why = type === 'exit' ? e.why : e.fill.trade.reason, t = e.fill.trade; addLog(type, why + ': ' + (t.side === 'buy' ? 'bought ' : 'sold ') + usd(t.quantity * t.fill) + ' of ' + t.symbol, t, { pnl: t.pnl }); toast('', { trade: t, why, closed: e.fill.closed }); notice(why + ' filled: ' + t.symbol, (t.side === 'buy' ? 'Bought ' : 'Sold ') + usd(t.quantity * t.fill) + (num(t.pnl) ? ', ' + gain(t.pnl) : ''), t.pool); }
-  if (type === 'alert') { const a = e.alert, say = a.symbol + (a.when === 'lte' ? ' fell to ' : ' reached ') + (a.metric === 'cap' ? money(a.value) + ' market cap' : priceText(a.value)); addLog('alert', say, a); toast(say, { icon: 'bell-on', go: a.pool, ms: 12000 }); chime.alert(); buzz([30, 60, 30]); notice('Price alert', say, a.pool); }
-  if (type === 'expired') { addLog('expired', 'Order expired: ' + e.order.symbol, e.order); toast('Order expired: ' + e.order.symbol, { kind: 'warn' }); }
+  if (type === 'order' || type === 'exit') { const why = type === 'exit' ? e.why : e.fill.trade.reason, t = e.fill.trade; addLog(type, why + ': ' + (t.side === 'buy' ? 'bought ' : 'sold ') + usd(t.quantity * t.fill) + ' of ' + t.symbol, t, { pnl: t.pnl }); toast('', { trade: t, why, closed: e.fill.closed }); notice(why + ' filled: ' + ticker(t), (t.side === 'buy' ? 'Bought ' : 'Sold ') + usd(t.quantity * t.fill) + (num(t.pnl) ? ', ' + gain(t.pnl) : ''), t.pool); }
+  if (type === 'alert') { const a = e.alert, say = a.symbol + (a.when === 'lte' ? ' fell to ' : ' reached ') + (a.metric === 'cap' ? money(a.value) + ' market cap' : priceText(a.value)); addLog('alert', say, a); const message = logText({ ...a, text: say }); toast(message, { icon: 'bell-on', go: a.pool, ms: 12000 }); chime.alert(); buzz([30, 60, 30]); notice('Price alert', message, a.pool); }
+  if (type === 'expired') { addLog('expired', 'Order expired: ' + e.order.symbol, e.order); toast('Order expired: ' + ticker(e.order), { kind: 'warn' }); }
 }
 // Mark a change to the observed market price separately from the simulated fill.
 function quotePulse(up) {

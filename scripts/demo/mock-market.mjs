@@ -18,17 +18,103 @@ const pick = (list, r) => list[Math.floor(r * list.length)];
 
 // [ticker, name, market cap now-ish, age in days, volatility, venue, liquidity share, traits]
 const ESTABLISHED = [
-  ['SNORF', 'Snorf the Anteater', 41.2e6, 212, .9, 'pumpswap', .05, {}], ['PLONK', 'Plonk', 18.6e6, 96, 1.1, 'raydium', .07, {}], ['MOTH', 'Lamp Moth', 9.4e6, 61, 1.3, 'pumpswap', .07, {}],
-  ['TATER', 'Tater Republic', 6.1e6, 40, 1.2, 'meteora', .08, {}], ['HONKR', 'Honker', 3.8e6, 22, 1.5, 'pumpswap', .08, { top10: 27 }], ['LINT', 'Pocket Lint', 2.9e6, 17, 1.4, 'pumpswap', .09, {}],
-  ['WOBL', 'Wobble', 2.2e6, 12, 1.7, 'raydium', .1, {}], ['SPORE', 'Spore Season', 1.7e6, 9, 1.8, 'pumpswap', .1, { dev: 7.4 }], ['GRAVY', 'Gravy Boat Captain', 1.3e6, 7, 1.6, 'orca', .11, {}],
-  ['KAZOO', 'Kazoo Orchestra', 980e3, 6, 2, 'pumpswap', .11, {}], ['SOCK', 'The Other Sock', 760e3, 5, 2.1, 'pumpswap', .12, { top10: 31 }], ['MULCH', 'Mulch', 610e3, 4, 2, 'meteora', .12, {}],
-  ['PUDDL', 'Puddle Inspector', 480e3, 3.2, 2.3, 'pumpswap', .13, {}], ['NAPKN', 'Napkin Math', 390e3, 2.6, 2.2, 'pumpswap', .14, {}], ['ZORP', 'Zorp', 320e3, 2.1, 2.6, 'raydium', .12, { mint: true, top10: 48, lp: 12 }],
-  ['BLIMP', 'Regional Blimp', 260e3, 1.7, 2.4, 'pumpswap', .15, {}], ['FROTH', 'Froth', 210e3, 1.3, 2.7, 'pumpswap', .16, {}], ['YOLKO', 'Yolko', 172e3, .95, 2.8, 'pumpswap', .17, { dev: 12.2 }],
-  ['DRIBL', 'Dribble', 141e3, .7, 3, 'pumpswap', .18, {}], ['GOOP', 'Certified Goop', 118e3, .5, 3.1, 'pumpswap', .19, {}], ['BEANO', 'Beano Pending', 97e3, .33, 3.2, 'pumpswap', .2, {}],
-  ['CRUMB', 'Last Crumb', 84e3, .2, 3.3, 'pumpswap', .22, { freeze: true, top10: 39 }], ['TOADL', 'Toadally', 72e3, .12, 3.4, 'pumpswap', .23, {}], ['LADLE', 'Ladle', 63e3, .07, 3.4, 'pumpswap', .24, {}], ['FJORD', 'Fjord Fiesta', 58e3, .035, 3.5, 'pumpswap', .25, {}]
+  ['HOODIE', 'cat in a hoodie', 41.2e6, 212, .9, 'pumpswap', .05, {}], ['ZUKI', 'Zuki the Shiba', 18.6e6, 96, 1.1, 'raydium', .07, {}], ['SMUG', 'smug frog', 9.4e6, 61, 1.3, 'pumpswap', .07, {}],
+  ['PEBBLE', 'Pebble the Penguin', 6.1e6, 40, 1.2, 'meteora', .08, {}], ['HONK', 'let him honk', 3.8e6, 22, 1.5, 'pumpswap', .08, { top10: 27 }], ['VOID', 'void cat', 2.9e6, 17, 1.4, 'pumpswap', .09, {}],
+  ['YUZU', 'Yuzu the Capybara', 2.2e6, 12, 1.7, 'raydium', .1, {}], ['1UP', 'One More Life', 1.7e6, 9, 1.8, 'pumpswap', .1, { dev: 7.4 }], ['BOO', 'ghosted', 1.3e6, 7, 1.6, 'orca', .11, {}],
+  ['YAP', 'professional yapper', 980e3, 6, 2, 'pumpswap', .11, {}], ['AAPLZ', 'apples with shades', 760e3, 5, 2.1, 'pumpswap', .12, { top10: 31 }], ['LOOT', 'Loot Bandit', 610e3, 4, 2, 'meteora', .12, {}],
+  ['BEANIE', 'duck in a beanie', 480e3, 3.2, 2.3, 'pumpswap', .13, {}], ['WDYM', 'what do you mean', 390e3, 2.6, 2.2, 'pumpswap', .14, {}], ['UFO', 'take me to your dev', 320e3, 2.1, 2.6, 'raydium', .12, { mint: true, top10: 48, lp: 12 }],
+  ['CHUNK', 'Chunk the Hamster', 260e3, 1.7, 2.4, 'pumpswap', .15, {}], ['WICK', 'wicked candle', 210e3, 1.3, 2.7, 'pumpswap', .16, {}], ['SUNNY', 'sunny side up', 172e3, .95, 2.8, 'pumpswap', .17, { dev: 12.2 }],
+  ['RAHH', 'freedom screech', 141e3, .7, 3, 'pumpswap', .18, {}], ['GLOOP', 'Gloop the Blob', 118e3, .5, 3.1, 'pumpswap', .19, {}], ['OLLIE', 'Ollie the Otter', 97e3, .33, 3.2, 'pumpswap', .2, {}],
+  ['QUASO', 'le croissant', 84e3, .2, 3.3, 'pumpswap', .22, { freeze: true, top10: 39 }], ['DUG', 'King Dug', 72e3, .12, 3.4, 'pumpswap', .23, {}], ['KEYS', 'Cat on Keys', 63e3, .07, 3.4, 'pumpswap', .24, {}], ['NAMI', 'The Great Wave', 58e3, .035, 3.5, 'pumpswap', .25, {}]
 ];
-const A = ['Soggy', 'Tiny', 'Angry', 'Sleepy', 'Haunted', 'Bald', 'Turbo', 'Feral', 'Polite', 'Crispy', 'Damp', 'Cosmic', 'Unpaid', 'Local', 'Quantum', 'Lazy', 'Greasy', 'Secret', 'Third', 'Spicy'];
-const B = ['Toast', 'Otter', 'Bus', 'Pigeon', 'Noodle', 'Wizard', 'Cactus', 'Goose', 'Spoon', 'Raccoon', 'Lamp', 'Turnip', 'Yeti', 'Intern', 'Walrus', 'Pickle', 'Beetle', 'Dentist', 'Muffin', 'Llama', 'Cheese', 'Gremlin', 'Potato', 'Heron'];
+
+const BIOS = [
+  "Found in a laundromat. Kept the hoodie.",
+  "Bucket hat on. Notifications off.",
+  "He knows what you did at the bottom.",
+  "Small bird. Big iceberg.",
+  "No roadmap. Just aggressive honking.",
+  "Two headlights in the dark.",
+  "One orange, zero worries.",
+  "You get one more run.",
+  "Last seen online at the top.",
+  "Has been talking since genesis.",
+  "An apple a day keeps the jeeters away.",
+  "Your bags look heavy. Let me help.",
+  "Dressed for winter, built for the bathtub.",
+  "My face when I check the chart.",
+  "Still looking for signs of intelligent life.",
+  "Both cheeks are full. Still buying snacks.",
+  "Every candle has a dark side.",
+  "Breakfast for the night shift.",
+  "You can hear this picture.",
+  "A little guy with no bones and no plans.",
+  "Floating through it.",
+  "Fresh from the bakery at 4 a.m.",
+  "The crown fits. The throne needs work.",
+  "Live from the living room.",
+  "Somewhere off the coast of Kanagawa."
+];
+
+// Each artist tile has several handles. Rotate a full deck without repeating
+// a ticker in the 120 launches in view. The same slot always gets the same mint.
+const LAUNCH_ART = [
+  "FLYBY|Pilot Pup|ACE|Ace the Aviator|BARKAIR|Bark Airlines|TAKEOFF|cleared for takeoff",
+  "CAW|Raven Protocol|NEVER|Nevermore|CORVUS|Corvus|BIRD0|blackbird",
+  "GUAC|extra guac|AVO|avocado money|PIT|the avocado pit|SMASH|Smashed Avo",
+  "SNOWY|Snowy the Persian|MEH|unimpressed cat|ANGY|angy kitten|GRUMP|grumpy fluff",
+  "8BIT|eight bit money|BONUS|Bonus Round|COINOP|Insert Coin|XP|Experience Points",
+  "PINCH|Pinchy the Crab|LEFTY|Left Hook|CRABBY|crab market|CLAW|Diamond Claws",
+  "CEO|Chief Egg Officer|SUIT|Goose in a Suit|HONKINC|Honk Incorporated|WAGES|Corporate Goose",
+  "VOLT|high voltage|FLASH|Flashpoint|SURGE|Surge Network|ZAP|Zap Labs",
+  "DUSTY|Dusty the Chinchilla|FLUFF|fluffball|PEEP|Peepo Mouse|PUFF|puff of dust",
+  "WHY|why did i sell|PANIC|panic mode|OOF|big oof|STRESS|under pressure",
+  "SIDEYE|side eye monkey|APEIN|monkey see monkey buy|HMM|suspicious monkey|BANAN|where banana",
+  "BRRR|cold wallet|CHILLR|ice cube|ICEY|Ice Boy|CUBE|cubed",
+  "SNIFF|Sniff Test|BOOP|boop the snoot|LONGBOI|sausage dog|NILS|Nils the Doxie",
+  "KURO|Black Sun|ECLPS|Solar Eclipse|INK|Sumi Ink|DAWN|Rising Sun",
+  "ICHIGO|Ichigo|BERRY|berry good|JAM|Strawberry Jam|FRAISE|la fraise",
+  "TOAST|toasted|LOAF|bread money|CRUST|no crust|BREADX|Daily Bread",
+  "SLOW|slow and steady|SHELL|Shell Capital|GARYS|garden snail|LAG|network delay",
+  "TUNE|Stay Tuned|STATIC|off the air|CRT|Channel Zero|TVGUY|television guy",
+  "PACA|Paca on Sol|WOOL|Wool Street|SPIT|alpaca power|ANDES|cloud alpaca",
+  "FOLD|Origami|TSURU|Origami Crane|WINGS|Wings DAO|PINKY|Pink Flight",
+  "KIWI|Kiwi After Dark|BEAK|long beak|KIKO|Kiko the Kiwi|AOTE|little flightless bird",
+  "AHOY|Captain Blue|BAIT|whale bait|ORCAZ|Whale Watch|BIGFISH|really big fish",
+  "SKULL|Chrome Skull|ENDOS|Endoskeleton|DEAD|Dead Internet|BONES|Metal Bones",
+  "BLURR|blurry cat|ZOOM|orange zoomies|SHOOK|shook kitty|JPG|low res cat",
+  "RAWR|tiny dinosaur|DINO|dino draw|REXIE|rexie|EXTINCT|last of my kind",
+  "MORPHO|Blue Morpho|FLUTTR|butterfly effect|WISP|Wisp|IRIS|Iris Blue",
+  "LOFI|lofi panda|BEATS|Panda Beats|BAMBOO|DJ Bamboo|808|Panda Bass",
+  "QUACK|first quack|POND|Pond Life|DUNK|Dunk the Duck|WADDLE|waddle away",
+  "KITSU|Kitsune Club|EMBER|Ember Fox|KON|Kon Kon|AKAI|Red Fox",
+  "BUBS|Bubbles|SPIKE|Spike the Puffer|FUGU|Fugu Finance|POP|dont pop me",
+  "TRASH|trash panda|RICO|Rico the Raccoon|MIDNIT|midnight snack|BINS|Bin Raider",
+  "KOI|Koi Society|PONDS|Pond Spirit|SCALE|Golden Scales|NISHI|Nishikigoi",
+  "RIP|rest in pixels|REKT|absolutely rekt|K0|Game Over|GGWP|good game well played",
+  "DING|Opening Bell|PING|turn alerts on|CHIME|Chime|RING|Ring the Bell",
+  "HOSS|Hoss|NEIGH|say neigh|STABLE|Stable Horse|HAY|hay money",
+  "FROST|Frost the Fox|YUKI|Yuki in Snow|POLAR|Polar Fox|TUNDRA|Tundra",
+  "PRICK|little cactus|OASIS|Desert Oasis|SPINY|stay prickly|CACTI|Cactus Club",
+  "BIRB|laser pigeon|COO|city pigeon|DRONE|birds are drones|PIGE|pigeon surveillance",
+  "WILL|Will o the Wisp|SOUL|Blue Soul|BLAZE|Blue Flame|IGNIS|Ignis",
+  "GEK|gecko gang|LIZ|Lizzy on Sol|LEMON|Lemon Lizard|HEHE|laughing lizard",
+  "TROLL|Troll Season|GOBBY|Gobby|GREMLN|night gremlin|UGLY|beautiful on the inside",
+  "HP|one heart left|VITAL|Vital Signs|LUV|pixel love|LIFE|Extra Heart",
+  "FINN|Finn the Shark|REEF|Reef Club|GILLS|Open Ocean|DEEP|Deep Blue",
+  "NERD|erm actually|IQQ|room temp iq|MATH|i did the math|ACK|well actually",
+  "MAGE|Wizard Kitty|SPELL|Spellbound|WIZZY|Wizzy Cat|MEOWLIN|Meowlin the Great",
+  "MAKI|Maki Roll|RICE|on a roll|NORI|Nori Club|SASHI|Sashi",
+  "HOOT|Hoot the Owl|NITE|night owl|WHO|who bought|AWAKE|never sleeping",
+  "GRIN|pink smile|SMILEZ|keep smiling|VIBE|Vibe Check|XD|big grin",
+  "TALON|Talon|FALCO|Captain Falco|MACH|Mach One|SOAR|Sky Patrol",
+  "SHELLO|shello world|TURT|tiny turtle|LILPAD|Lily Pad|TUCK|Tuck the Turtle"
+];
+const LAUNCHES = LAUNCH_ART.flatMap((row, i) => {
+  const fields = row.split('|');
+  return [0, 2, 4, 6].map(k => ({ symbol: fields[k], name: fields[k + 1], art: ESTABLISHED.length + i }));
+});
+const artByTicker = new Map(LAUNCHES.map(x => [x.symbol, x]));
 
 export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), outages = {}, pace = 14000, pictures = true } = {}) {
   const coins = new Map(), pools = new Map(), wallets = Array.from({ length: 60 }, (_, i) => address(5000 + i));
@@ -38,14 +124,16 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
   const tempo = (seed, beat, vol, cap) => ({ beat, tide: 65000 + 80000 * hash(seed, 64), splash: .036 * Math.pow(vol, .9), calm: Math.min(1, Math.pow(2e6 / cap, .3)) });
 
   ESTABLISHED.forEach(([symbol, name, cap, days, vol, dex, share, t], i) => add({
-    i, seed: 100 + i * 17, symbol, name, base: cap / 1e9, vol, dex, share, created: epoch - days * DAY, mint: address(1000 + i, dex === 'pumpswap' ? 'pump' : ''), pool: address(2000 + i), oldPool: address(2500 + i), stage: 'pool',
+    i, seed: 100 + i * 17, symbol, name, art: i, bio: BIOS[i], base: cap / 1e9, vol, dex, share, created: epoch - days * DAY, mint: address(1000 + i, dex === 'pumpswap' ? 'pump' : ''), pool: address(2000 + i), oldPool: address(2500 + i), stage: 'pool',
     top10: t.top10 ?? 11 + hash(i, 3) * 12, dev: t.dev ?? hash(i, 4) * 3.2, lp: t.lp ?? 99.5, mintOn: !!t.mint, freezeOn: !!t.freeze, holders: Math.round(180 + Math.pow(cap, .62) * (0.6 + hash(i, 5) * .7)), boosts: hash(i, 6) > .72 ? pick([10, 30, 50, 100], hash(i, 7)) : 0, paid: hash(i, 8) > .3, rate: 1 + hash(i, 9), ...tempo(100 + i * 17, 1700 / Math.pow(1 + hash(i, 9), 1.5), vol, cap)
   }));
   // Launches arrive on a fixed clock, so the same instant always shows the same coins.
   const SLOT = pace, launch = slot => {
     const seed = 9000 + (((slot % 1e6) + 1e6) % 1e6) * 7, mint = address(seed, 'pump'); if (coins.has(mint)) return coins.get(mint);
-    const a = pick(A, hash(seed, 1)), b = pick(B, hash(seed, 2));
-    return add({ i: slot, seed, symbol: (hash(seed, 3) > .3 ? b : a).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 9), name: a + ' ' + b, stage: 'curve', dex: 'pumpfun', created: slot * SLOT, mint, pool: address(seed + 3), vol: 2 + hash(seed, 4) * 2, reach: Math.pow(hash(seed, 5), 1.5), top10: 9 + hash(seed, 6) * 38, dev: hash(seed, 7) * 9, lp: null, mintOn: false, freezeOn: false, holders: 0, boosts: 0, paid: hash(seed, 8) > .72, rate: .5 + hash(seed, 9) * 2, ...tempo(seed, 2300 / (.5 + hash(seed, 9) * 2), 2.4, 3e4) });
+    const at = ((seed - 9000) / 7) % LAUNCHES.length;
+    const tile = (at * 19) % LAUNCH_ART.length;
+    const identity = LAUNCHES[tile * 4 + Math.floor(at / LAUNCH_ART.length)];
+    return add({ i: slot, seed, ...identity, stage: 'curve', dex: 'pumpfun', created: slot * SLOT, mint, pool: address(seed + 3), vol: 2 + hash(seed, 4) * 2, reach: Math.pow(hash(seed, 5), 1.5), top10: 9 + hash(seed, 6) * 38, dev: hash(seed, 7) * 9, lp: null, mintOn: false, freezeOn: false, holders: 0, boosts: 0, paid: hash(seed, 8) > .72, rate: .5 + hash(seed, 9) * 2, ...tempo(seed, 2300 / (.5 + hash(seed, 9) * 2), 2.4, 3e4) });
   };
   const launches = () => { const s = Math.floor(now() / SLOT); return Array.from({ length: 120 }, (_, i) => launch(s - i)); };
   const lookup = m => coins.get(m) || (launches(), coins.get(m));
@@ -174,7 +262,13 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
   }
   // Everything that has traded since a moment, so the page can play the open coin trade by trade.
   const since = (c, t) => { const z = lastTrade(c, now()); return tradesOf(c, Math.max(lastTrade(c, t) + 1, z - 299), z); };
-  const METAS = [['animals', 'Animals', 'Coins with fur, feathers or a beak', '🦆', ['HONKR', 'MOTH', 'SNORF', 'TOADL']], ['kitchen', 'Kitchen', 'Food and things near food', '🥄', ['TATER', 'GRAVY', 'YOLKO', 'CRUMB', 'LADLE', 'FROTH', 'NAPKN']], ['nonsense', 'Pure nonsense', 'No theme at all', '🌀', ['PLONK', 'WOBL', 'ZORP', 'GOOP', 'DRIBL']], ['household', 'Household', 'Found behind the sofa', '🧦', ['LINT', 'SOCK', 'KAZOO', 'MULCH', 'PUDDL']]];
+  const METAS = [
+    ['cats', 'Cat coins', 'Cat memes and keyboard players', '🐈', ['HOODIE', 'VOID', 'KEYS']],
+    ['animals', 'Animal memes', 'Animals with an internet following', '🐾', ['ZUKI', 'SMUG', 'PEBBLE', 'HONK', 'YUZU', 'YAP', 'LOOT', 'BEANIE', 'CHUNK', 'OLLIE', 'DUG']],
+    ['culture', 'Internet culture', 'Reaction images, doodles and viral jokes', '🎭', ['BOO', 'WDYM', 'UFO', 'RAHH', 'GLOOP', 'WICK']],
+    ['art', 'Digital art', 'Pixel art, illustration and prints', '🎨', ['1UP', 'NAMI', 'KEYS', 'SUNNY']],
+    ['food', 'Food memes', 'From breakfast to bakery', '🥐', ['AAPLZ', 'SUNNY', 'QUASO']]
+  ];
   const est = () => [...coins.values()].filter(c => c.stage === 'pool'), rank = f => est().sort((a, b) => f(b) - f(a));
   const heat = w => c => { const x = span(c, now(), w); return x.vol / Math.sqrt(capAt(c, now())) * (1 + Math.max(0, x.change) / 40); };
 
@@ -220,7 +314,7 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
       if ((m = r.match(/^\/pools\/multi\/(.+)$/))) return geckoList(m[1].split(',').map(byPool).filter(Boolean));
       if ((m = r.match(/^\/pools\/(\w+)\/ohlcv\/(\w+)$/))) { const c = byPool(m[1]); if (!c) return undefined; let list = candles(c, UNIT[m[2]] * Number(q.get('aggregate') || 1), Number(q.get('limit') || 100), Number(q.get('before_timestamp')) * 1000 || null); if (q.get('currency') === 'token') list = list.map(x => { const s = solPrice(x[0] * 1000); return [x[0], x[1] / s, x[2] / s, x[3] / s, x[4] / s, x[5]]; }); return { data: { id: 'x', type: 'ohlcv_request_response', attributes: { ohlcv_list: list } } }; }
       if ((m = r.match(/^\/pools\/(\w+)\/trades$/))) { const c = byPool(m[1]); return c ? { data: tape(c) } : undefined; }
-      if ((m = r.match(/^\/tokens\/(\w+)\/info$/))) { const c = lookup(m[1]); return c ? { data: { attributes: { address: c.mint, name: c.name, symbol: c.symbol, description: c.name + ' is a made-up coin from the Solis demo market.', gt_score: 40 + hash(c.seed, 17) * 50, holders: { count: holdersAt(c, t), distribution_percentage: { top_10: String(c.top10.toFixed(2)) } }, mint_authority: c.mintOn ? 'yes' : 'no', freeze_authority: c.freezeOn ? 'yes' : 'no' } } } : undefined; }
+      if ((m = r.match(/^\/tokens\/(\w+)\/info$/))) { const c = lookup(m[1]); return c ? { data: { attributes: { address: c.mint, name: c.name, symbol: c.symbol, description: c.bio || c.name + ' · Launched on Pump.fun.', gt_score: 40 + hash(c.seed, 17) * 50, holders: { count: holdersAt(c, t), distribution_percentage: { top_10: String(c.top10.toFixed(2)) } }, mint_authority: c.mintOn ? 'yes' : 'no', freeze_authority: c.freezeOn ? 'yes' : 'no' } } } : undefined; }
     }
     if (u.host === 'api.jup.ag') {
       const r = p.replace('/tokens/v2', '');
@@ -239,5 +333,5 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     const x = answer(url);
     return x === undefined ? new Response('{}', { status: 404 }) : body(x);
   }
-  return { fetch: mockFetch, coins, byPool, priceAt, solPrice, outages, WSOL, candles, since, creatorTrades, peak, pair: dexPair, established: est, newest: () => launches()[0], progress, CURVE: { K, TOK0, SALE } };
+  return { identity: (mint, symbol) => coins.get(mint) || artByTicker.get(symbol), fetch: mockFetch, coins, byPool, priceAt, solPrice, outages, WSOL, candles, since, creatorTrades, peak, pair: dexPair, established: est, newest: () => launches()[0], progress, CURVE: { K, TOK0, SALE } };
 }

@@ -1,14 +1,14 @@
 /* Start-up: header, status line, keyboard, refresh jobs. */
 
 const marketButton = () => html`<button class="market-mode ${DEMO ? 'sim' : ''}" data-a="market-mode" aria-label="Choose market data" title="Choose market data">
-  ${DEMO ? icon('prompt') : html`<i class="lamp ${feedState()[0]}"></i>`}${DEMO ? 'Demo market' : 'Live market'}${icon('down')}</button>`;
+  ${DEMO ? icon(modeText('prompt', 'chartbars')) : html`<i class="lamp ${feedState()[0]}"></i>`}${DEMO ? modeText('Demo market', 'Markets') : 'Live market'}${icon('down')}</button>`;
 act['market-mode'] = () => openSheet('market-mode', () => sheetFrame('Market data', html`
-  <p>All orders use paper funds. Each market keeps a separate portfolio on this device.</p>
+  <p>${modeText('All orders use paper funds. ', '')}Each market keeps a separate portfolio on this device.</p>
   <div class="list-menu">
   ${DEMO_ONLY ? html`<p class="mute">Open the hosted terminal to access live markets.</p>` : html`<button data-a="use-live">${icon('pulse')}<b>Live market ${!DEMO ? '· selected' : ''}</b><small>Real Solana prices. Trading pauses while a price is out of date.</small></button>`}
-  <button data-a="use-practice">${icon('prompt')}<b>Demo market ${DEMO ? '· selected' : ''}</b><small>Simulated tokens, trades and prices. Works offline.</small></button>
+  <button data-a="use-practice">${icon(modeText('prompt','chartbars'))}<b>${modeText('Demo market', 'Solis market')} ${DEMO ? '· selected' : ''}</b><small>${modeText('Simulated tokens, trades and prices. Works offline.', 'Local price feed. Works offline.')}</small></button>
   <button data-a="feeds">${icon('plug')}<b>Data sources</b><small>Check availability and refresh quotes.</small></button>
-  </div>`));
+  </div>${displayOptions()}`));
 act['use-live'] = () => DEMO ? switchMarket('live') : (closeSheet(),act.again());
 act['use-practice'] = () => DEMO ? closeSheet() : switchMarket('practice');
 region('top', null, () => {
@@ -18,10 +18,10 @@ region('top', null, () => {
     <button class="ghost desk-only" data-a="sound" aria-label="Sound" aria-pressed="${String(prefs().sound)}" title="${prefs().sound ? 'Mute sounds' : 'Enable sounds'}">${icon(prefs().sound ? 'sound' : 'mute')}</button>
     <button class="ghost dot" data-a="bell" ${n ? html`data-n="${Math.min(99, n)}"` : ''} aria-label="Alerts and events" title="Alerts and events">${icon(n ? 'bell-on' : 'bell')}</button>
     <a class="ghost desk-only" href="#prefs" aria-label="Preferences" title="Preferences">${icon('gear')}</a>
-    <button class="purse" data-a="purse" aria-label="Paper portfolio" title="Paper portfolio">${icon('wallet')}<b>${hide(usd(m.equity))}</b>${icon('down')}</button>`);
+    <button class="purse" data-a="purse" aria-label="${modeText('Paper portfolio', 'Portfolio')}" title="${modeText('Paper portfolio', 'Portfolio')}">${icon('wallet')}<b>${hide(usd(m.equity))}</b>${icon('down')}</button>`);
 });
 function feedState() {
-  if (DEMO) return ['sim', 'Simulated data'];
+  if (DEMO) return ['sim', modeText('Simulated data', 'Solis feed')];
   if (!navigator.onLine) return ['bad','Offline'];
   const x = current();
   if (now.view === 'trade' && x?.at && Date.now() - x.at > Ledger.FRESH_MS) return ['bad', 'Quote ' + ago(x.at) + ' old'];
@@ -34,7 +34,7 @@ region('status', null, () => {
   if (phone.matches) return; const p = prefs(), [lamp, words] = feedState();
   paint($('status'), html`<button data-a="feeds" title="Data sources"><i class="lamp ${lamp}"></i>${words}</button>
     <span class="sol-price">${icon('sol')} SOL <b>${solReady() ? usd(sol.price) : DASH}</b><span class="${tone(solReady() ? sol.change : null)}">${solReady() ? pct(sol.change) : ''}</span></span>
-    ${DEMO && !DEMO_ONLY ? html`<button data-a="use-live" class="retry-mode">${icon('refresh')}${mode === 'offline' ? 'Retry live feed' : 'Use live feed'}</button>` : ''}
+    ${DEMO && !DEMO_ONLY && !display.april ? html`<button data-a="use-live" class="retry-mode">${icon('refresh')}${mode === 'offline' ? 'Retry live feed' : 'Use live feed'}</button>` : ''}
     <span class="gap"></span>
     <button data-a="instant" class="${p.instant ? 'on' : ''}" title="Float instant trade over the chart (I)">${icon('bolt')}Instant trade</button>
     <button data-a="exits-flip" class="${p.exits.on ? 'on' : ''}" title="Adds your take profit and stop loss to every new buy">${icon('shield')}Auto TP/SL ${p.exits.on ? 'on' : 'off'}</button>
@@ -43,14 +43,14 @@ region('status', null, () => {
     <button data-a="keys" title="Keyboard shortcuts (?)">${icon('keys')}Shortcuts</button>
     <span class="clock-readout">${clockText(Date.now())}</span>`);
 });
-act.feeds = () => openSheet('feeds', () => sheetFrame('Data sources', html`<p class="mute">${DEMO ? 'You are using simulated coins and prices. This portfolio is separate from the live market.' : 'Quotes expire after 35 seconds. Orders wait for a fresh price and known liquidity.'}</p><div>${Object.entries(Net.health).map(([n, h]) => html`<div class="kv feed"><span><i class="lamp ${h.ok ? '' : 'bad'}"></i>${n}</span><span>${h.ok ? (num(h.ms) ? h.ms + ' ms, ' : '') + ago(h.at) + ' ago' : html`<span class="down">${h.why}</span>`}</span></div>`)}${DEMO ? '' : html`<div class="kv feed"><span><i class="lamp ${Stream.on ? '' : 'idle'}"></i>PumpPortal launch stream</span><span>${Stream.on ? 'Connected' : now.view === 'trenches' && prefs().stream ? 'Connecting' : 'Runs on Trenches'}</span></div>`}</div>`, html`<button class="btn" data-a="again">${icon('refresh')}Refresh everything now</button>`));
+act.feeds = () => openSheet('feeds', () => sheetFrame('Data sources', html`<p class="mute">${DEMO ? modeText('You are using simulated coins and prices. This portfolio is separate from the live market.', 'Solis generates prices on this device. Your live market portfolio is separate.') : 'Quotes expire after 35 seconds. Orders wait for a fresh price and known liquidity.'}</p><div>${Object.entries(Net.health).map(([n, h]) => html`<div class="kv feed"><span><i class="lamp ${h.ok ? '' : 'bad'}"></i>${n === 'Practice market' ? modeText(n, 'Solis feed') : n}</span><span>${h.ok ? (num(h.ms) ? h.ms + ' ms, ' : '') + ago(h.at) + ' ago' : html`<span class="down">${h.why}</span>`}</span></div>`)}${DEMO ? '' : html`<div class="kv feed"><span><i class="lamp ${Stream.on ? '' : 'idle'}"></i>PumpPortal launch stream</span><span>${Stream.on ? 'Connected' : now.view === 'trenches' && prefs().stream ? 'Connecting' : 'Runs on Trenches'}</span></div>`}</div>`, html`<button class="btn" data-a="again">${icon('refresh')}Refresh everything now</button>`));
 
 /* ---------- banner ---------- */
 region('banner', null, () => {
   const el = $('banner');
   const failed = !DEMO && ((!navigator.onLine) || (now.view === 'trade' && !current()?.price && lists.trending?.error));
   el.hidden = !failed;
-  if (failed) paint(el, html`<span>Live prices unavailable. Trading needs a fresh price.</span><button class="link" data-a="again">Retry</button><button class="link" data-a="use-practice">Demo market</button>`);
+  if (failed) paint(el, html`<span>Live prices unavailable. Trading needs a fresh price.</span><button class="link" data-a="again">Retry</button><button class="link" data-a="use-practice">${modeText('Demo market', 'Solis market')}</button>`);
 });
 addEventListener('online', () => { for (const t of tasks) t.next = 0; redraw(); beat(); }); addEventListener('offline', () => redraw());
 
@@ -115,14 +115,14 @@ async function whileAway() {
   for (const o of S.limits) if (o.status === 'Working') levels.push({ x: o, price: o.limit, dir: engine.direction(o), what: 'your ' + o.side + ' order' }); for (const a of S.alerts) if (!a.hit && a.metric === 'price') levels.push({ x: a, price: a.value, dir: a.when, what: 'your alert' });
   const frame = gap < 4 * 36e5 ? '1m' : gap < 20 * 36e5 ? '5m' : gap < 60 * 36e5 ? '15m' : '1h', hits = [];
   for (const pool of [...new Set(levels.map(l => l.x.pool))].slice(0, 8)) { try { const r = await Net.ask('chart', pool, frame); for (const l of levels.filter(l => l.x.pool === pool)) { const b = r.data.find(b => b[0] * 1000 >= since && (l.dir === 'lte' ? b[3] <= l.price : b[2] >= l.price)); if (b) { hits.push(l); addLog('away', l.x.symbol + ' touched ' + l.what + ' at ' + dateText(b[0] * 1000) + ', while Solis was closed', l.x); } } } catch { /* no history, nothing to say */ } }
-  if (hits.length) { save(); redraw(); toast(hits.length === 1 ? hits[0].x.symbol + ' touched ' + hits[0].what + ' while you were away' : hits.length + ' of your levels were touched while you were away', { detail: 'Nothing was filled, because orders run only while Solis is open.', kind: 'warn', do: ['bell', 'See log'], ms: 14000 }); }
+  if (hits.length) { save(); redraw(); toast(hits.length === 1 ? ticker(hits[0].x) + ' touched ' + hits[0].what + ' while you were away' : hits.length + ' of your levels were touched while you were away', { detail: 'Nothing was filled, because orders run only while Solis is open.', kind: 'warn', do: ['bell', 'See log'], ms: 14000 }); }
 }
 every(20, () => leader && !!sol.price, async () => { if (!now.checked) { now.checked = true; await whileAway(); } engine.S.lastSeen = Date.now(); save(); }, true);
 addEventListener('pagehide', () => { engine.S.lastSeen = Date.now(); save(); flush(); });
 
 /* ---------- go ---------- */
 applyLook(); takeLead(); route(); startClock();
-if (mode === 'offline') toast('Live feed unavailable', {detail: 'Using a separate demo with simulated prices.', kind: 'warn', ms:4800, do:['use-live','Retry']});
+if (mode === 'offline') toast('Live feed unavailable', {detail: modeText('Using a separate demo with simulated prices.', 'Switched to the local price feed.'), kind: 'warn', ms:4800, do:['use-live','Retry']});
 if (firstVisit) setTimeout(offerPractice, 8500);
 document.addEventListener('visibilitychange', () => Stream.sync());
 if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').then(r => { worker = r; }).catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { if (/^#t-\w+$/.test(e.data?.go || '')) location.hash = e.data.go; }); }

@@ -32,7 +32,7 @@ const localApi = () => 'const LocalApi = (() => {\nconst ASSETS = {};\n' + text(
 // Everything the page is made of, before it is split into cacheable files.
 export function sources(standalone = false) {
   return {
-    shell: text('ui/index.html'), css: joined('ui/styles', '.css').replaceAll('{{portraits}}', 'data:image/webp;base64,' + b64('ui/assets/avatars.webp')), icons: text('ui/assets/icons.svg').trim(),
+    shell: text('ui/index.html'), css: joined('ui/styles', '.css'), portraits: b64('ui/assets/avatars.webp'), icons: text('ui/assets/icons.svg').trim(),
     js: "(() => {\n'use strict';\n" + text('market.js') + '\n' + (standalone ? localApi() : '') + joined('ui/js', '.js').replaceAll('{{cues}}', b64('ui/assets/cues.wav')).replaceAll('{{number}}', JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version) + '\n})();\n',
     chart: text('ui/assets/lightweight-charts.js'), font: b64('ui/assets/archivo.woff2')
   };
@@ -44,17 +44,18 @@ function pack(standalone) {
   const s = sources(standalone), assets = {}, base = standalone ? '' : '/';
   const put = (name, ext, type, body) => { const path = `${base}assets/${name}.${hash(body.base64 || body.text)}.${ext}`; assets[path] = { type, ...body }; return path; };
   const font = put('archivo', 'woff2', 'font/woff2', { base64: s.font });
-  const css = put('app', 'css', 'text/css; charset=utf-8', { text: s.css.replaceAll('{{font}}', standalone ? font.split('/').pop() : font) }); // the font sits beside the stylesheet
+  const portraits = put('avatars', 'webp', 'image/webp', { base64: s.portraits });
+  const css = put('app', 'css', 'text/css; charset=utf-8', { text: s.css.replaceAll('{{portraits}}', standalone ? portraits.split('/').pop() : portraits).replaceAll('{{font}}', standalone ? font.split('/').pop() : font) }); // the font sits beside the stylesheet
   const chart = put('chart', 'js', 'text/javascript; charset=utf-8', { text: s.chart });
   const practice = put('practice', 'js', 'text/javascript; charset=utf-8', {text: practiceSource()});
-  const version = hash(practice + s.shell + s.css + s.js + s.chart + s.icons);
+  const version = hash(practice + portraits + s.shell + s.css + s.js + s.chart + s.icons);
   const app = put('app', 'js', 'text/javascript; charset=utf-8', { text: s.js.replaceAll('{{version}}', version).replaceAll('{{practice}}', practice) });
 
   const head = `<link rel="preload" href="${font}" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="${css}">\n<script src="${chart}" defer></script>\n<script src="${app}" defer></script>`;
   const page = s.shell.replace('<!--head-->', () => head).replace('<!--icons-->', () => s.icons);
   for (const size of ['180', '192', '512', 'mask-512']) assets[`${base}icon-${size}.png`] = { type: 'image/png', base64: b64(`ui/assets/icon-${size}.png`) };
   assets[base + 'icon.svg'] = { type: 'image/svg+xml', text: text('ui/assets/icon.svg') };
-  const shellFiles = [standalone ? './' : '/', css, chart, app, practice, font, base + 'icon.svg', base + 'icon-192.png'];
+  const shellFiles = [standalone ? './' : '/', css, chart, app, practice, font, portraits, base + 'icon.svg', base + 'icon-192.png'];
   assets[base + 'sw.js'] = { type: 'text/javascript; charset=utf-8', etag: `"${version}"`, text: text('ui/assets/sw.js').replace('{{version}}', version).replace("'{{files}}'", JSON.stringify(shellFiles)) };
   return { version, assets, page };
 }

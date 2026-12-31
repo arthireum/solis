@@ -40,7 +40,7 @@ function syncNode(a, b) {
   if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
   if (a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
   for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
-  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(name === 'open' && /DETAILS|DIALOG/.test(a.nodeName)) && !(name === 'style' && a.hasAttribute('data-own-style'))) a.removeAttribute(name);
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(name === 'src' && a.hasAttribute('data-keep') && a.nodeName === 'IMG') && !(name === 'open' && /DETAILS|DIALOG/.test(a.nodeName)) && !(name === 'style' && a.hasAttribute('data-own-style'))) a.removeAttribute(name);
   if (a.hasAttribute('data-keep')) return;
   const busy = document.activeElement === a;
   if (a.nodeName === 'INPUT') { if (/checkbox|radio/.test(a.type)) a.checked = b.hasAttribute('checked'); else if (!busy && a.type !== 'file' && a.value !== (b.getAttribute('value') || '')) a.value = b.getAttribute('value') || ''; return; }
@@ -92,14 +92,39 @@ const cut = a => a ? a.slice(0, 4) + '…' + a.slice(-4) : '';
 /* ---------- coin pictures ---------- */
 const seedOf = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const badPics = new Set();
-const mascots = ['SNORF','PLONK','MOTH','TATER','HONKR','LINT','WOBL','SPORE','GRAVY','KAZOO','SOCK','MULCH','PUDDL','NAPKN','ZORP','BLIMP'];
-// A coin without a picture gets one of sixteen faces, always the same one.
-const faceOf = x => { const i = DEMO ? mascots.indexOf(x.symbol) : -1; return i < 0 ? seedOf(x.mint || x.pool || '?') % 16 : i; };
-function coinArt(x) {
-  const i = faceOf(x);
-  return html`<span aria-hidden="true" class="portrait" style="background-position:${(i % 4) * 100/3}% ${Math.floor(i / 4) * 100/3}%"></span>`;
+// Each row of the sheet holds five portraits. The card renderer uses the same indices.
+const PORTRAITS = { columns: 5, rows: 15 };
+const faceOf = x => identityOf(x)?.art ?? coinSeed(x) % (PORTRAITS.columns * PORTRAITS.rows);
+const privateColors = ['#63eac4', '#c09bff', '#ffc46a', '#70caff', '#ff91bc', '#9de579', '#ff9974', '#a6b8ff'];
+// A mint gets the same geometric badge across price updates, trades and pools.
+// No name, initials, token image URL or metadata enters the privacy badge.
+function privateArt(x) {
+  const id = coinSeed(x), ink = privateColors[id >>> 29];
+  let cells = '';
+  for (let row = 0; row < 5; row++) for (let col = 0; col < 5; col++) {
+    const bit = row * 3 + Math.min(col, 4 - col);
+    if (bit === 8 || (id >>> bit & 1)) cells += 'M' + (col + 1.5) + ' ' + (row + 1.5) + 'h1v1h-1z';
+  }
+  return html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" aria-hidden="true" class="private-art"><rect width="8" height="8" fill="#121927"/><rect width="8" height="8" fill="${ink}" opacity=".13"/><path d="${cells}" fill="${ink}"/></svg>`;
 }
-const coinPic = (x, size = 28, ring) => html`<span class="pic" style="--s:${size}px">${coinArt(x)}${!DEMO && x.icon && !badPics.has(x.icon) ? html`<img src="${x.icon}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}${num(ring) ? raw(`<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.600"/><circle cx="20" cy="20" r="18.600" pathLength="100" stroke-dasharray="${(ring * 100).toFixed(1)} 100"/></svg>`) : ''}</span>`;
+// An unavailable live logo gets its own monogram, so it can never be
+// mistaken for the artwork of an unrelated launch.
+function monogram(x) {
+  const seed = coinSeed(x), ink = privateColors[seed >>> 29];
+  const initials = Array.from(String(x.symbol || '').replace(/^\$/, '')).slice(0, 2).join('').toUpperCase();
+  return html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" aria-hidden="true">
+    <rect width="40" height="40" fill="#121927"/><path fill="${ink}" opacity=".21" d="M0 0h40v40H0z"/>
+    <path fill="${ink}" opacity=".15" d="M0 34 40 8v32H0z"/>
+    <text x="20" y="25.5" text-anchor="middle" fill="${ink}" font-family="system-ui,sans-serif" font-weight="800" font-size="15">${initials}</text>
+  </svg>`;
+}
+function coinArt(x) {
+  if (display.privacy || !x.symbol) return privateArt(x);
+  if (!DEMO) return monogram(x);
+  const i = faceOf(x), { columns, rows } = PORTRAITS;
+  return html`<span aria-hidden="true" class="portrait" style="background-position:${(i % columns) * 100/(columns - 1)}% ${Math.floor(i / columns) * 100/(rows - 1)}%"></span>`;
+}
+const coinPic = (x, size = 28, ring) => html`<span class="pic" style="--s:${size}px">${coinArt(x)}${!display.privacy && !DEMO && x.icon && !badPics.has(x.icon) ? html`<img src="${x.icon}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}${num(ring) ? raw(`<svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.600"/><circle cx="20" cy="20" r="18.600" pathLength="100" stroke-dasharray="${(ring * 100).toFixed(1)} 100"/></svg>`) : ''}</span>`;
 document.addEventListener('error', e => { if (e.target.nodeName === 'IMG' && e.target.closest('.pic')) { badPics.add(e.target.getAttribute('src')); e.target.remove(); } }, true);
 
 const wait = ms => new Promise(r => setTimeout(r, ms));

@@ -1,6 +1,17 @@
 /* State, saving, live data and the refresh clock. */
 
-const mode = new URLSearchParams(location.search).get('market');
+const requestedMarket = new URLSearchParams(location.search).get('market');
+const mode = requestedMarket === 'local' ? 'practice' : requestedMarket;
+// A neutral URL still selects the exact same local feed on a refresh.
+const marketParam = value => value === 'practice' && display.april ? 'local' : value;
+function syncMarketLabel() {
+  if (mode !== 'practice' || !/^https?:$/.test(location.protocol)) return;
+  const url = new URL(location.href);
+  if (url.searchParams.get('market') === marketParam(mode)) return;
+  url.searchParams.set('market', marketParam(mode));
+  try { history.replaceState(history.state, '', url.href); } catch { /* embedded page */ }
+}
+syncMarketLabel();
 const DEMO_ONLY = document.documentElement.hasAttribute('data-demo');
 const DEMO = DEMO_ONLY || ['practice', 'offline'].includes(mode);
 const KEY = DEMO ? 'memelab-practice-v3' : 'memelab-v1';
@@ -15,7 +26,7 @@ document.documentElement.toggleAttribute('data-demo', DEMO);
 function switchMarket(next) {
   if (sending.size) return toast('Wait for the current trade to finish', {kind: 'warn'});
   flush();
-  const dest = new URL(location.href); dest.searchParams.set('market', next); dest.hash = 'trade';
+  const dest = new URL(location.href); dest.searchParams.set('market', marketParam(next)); dest.hash = 'trade';
   if (next === 'offline') location.replace(dest.href);
   else location.assign(dest.href);
 }
@@ -113,7 +124,7 @@ const Net = (() => {
 
   async function server(path, opts) {
     const t0 = performance.now(), who = DEMO ? 'Practice market' : !STANDALONE ? 'Solis server' : path.startsWith('/api/ai') ? '' : 'Solana RPC'; let r, x;
-    if (DEMO && !await practiceReady) throw Error('Practice feed failed to load. Refresh to retry.');
+    if (DEMO && !await practiceReady) throw Error(modeText('Practice feed failed to load. Refresh to retry.', 'Market feed unavailable. Refresh to retry.'));
     try { r = DEMO ? await window.SolisPractice.request(path, opts) : STANDALONE ? await LocalApi.fetch(new Request('https://standalone.invalid' + path, opts), { SOLIS_STANDALONE: '1' }) : await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(20000), ...opts }); x = await r.json(); } catch (e) { if (who) mark(who, false, 0, 'No answer'); throw Error((who || 'This site') + ' did not answer'); }
     if (who) mark(who, r.ok && !x.error, performance.now() - t0, x.error || 'Request failed'); if (!r.ok || x.error) throw Error(x.error || 'HTTP ' + r.status); return inOurTime(x, Number(r.headers.get('x-now')));
   }
@@ -186,8 +197,8 @@ async function refreshQuotes(ids, force = false, route = 'quotes') {
 }
 function onMoved(from, x) {
   const held = !!engine.S.positions[from], moved = leader && engine.movePool(from, x);
-  if (moved) { save(); addLog('move', x.symbol + ' moved to ' + venue(x), x); if (held) toast(x.symbol + ' moved to ' + venue(x), { detail: 'Your position and orders moved with it.', icon: 'grad', go: x.pool }); }
-  if (now.pool === from) { if (!held) toast(x.symbol + ' now trades on ' + venue(x), { icon: 'grad' }); openCoin(x, true); }
+  if (moved) { save(); addLog('move', x.symbol + ' moved to ' + venue(x), x); if (held) toast(ticker(x) + ' moved to ' + venue(x), { detail: 'Your position and orders moved with it.', icon: 'grad', go: x.pool }); }
+  if (now.pool === from) { if (!held) toast(ticker(x) + ' now trades on ' + venue(x), { icon: 'grad' }); openCoin(x, true); }
 }
 const idOf = x => ({ pool: x.pool, mint: x.mint });
 const mustWatch = () => [...Object.values(engine.S.positions), ...engine.S.limits.filter(o => o.status === 'Working'), ...engine.S.alerts.filter(a => !a.hit)].map(idOf);

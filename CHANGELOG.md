@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.4.0
+
+### Coin artwork and display settings
+
+- Added 75 original profile pictures, 25 named market fixtures and 200 launch identities. The first 50 consecutive launches use different pictures. Missing live logos use a ticker monogram.
+- Updated the navigation icons and made the phone and desktop symbols consistent.
+- Added **Hide coin names** and **April Fools** to Preferences and the market picker. These display settings apply to both feeds in the same browser.
+- Masked icons, names, tickers, on-screen token addresses, activity entries and result cards while private. Full JSON backups retain the original records.
+- Kept the trading engine, account separation, order presets and charts unchanged.
+
+
 ## 4.3.0 (December 31, 2026)
 
 ### Your trade on the chart

@@ -16,9 +16,19 @@ Open [Solis on this computer](http://127.0.0.1:8787/) in a browser. The local se
 
 For offline use, open **Solis-Demo.html** in a desktop browser. That file includes the chart library, sample coins, sounds and artwork. The **Demo market** in the full version uses the same simulator. Some browsers restrict saving data for local files. Use the local server if this happens.
 
+## Privacy and April Fools
+
+Tap the market name at the top of the screen, or open **Preferences → Privacy & display**. On a phone, Preferences is under **More**. Each switch starts off and saves independently in this browser for both markets.
+
+- **Hide coin names** replaces tickers and logos with stable IDs and pixel badges. Search for a visible ID including the `#`. You can still enter a ticker or address. The same ID appears in your portfolio, activity log, alerts, and result cards. The coin menu also has a shortcut.
+- **April Fools** uses shorter labels such as **Markets**, **Cash**, and **Total equity**. The price source and order logic stay the same. All funds remain virtual. Result cards identify the joke.
+- **Hide dollar amounts** stays separate under Appearance.
+
+Privacy is for screen sharing. Research text and coin social links stay hidden while it is on. The CSV export uses private IDs and omits notes and addresses. Full JSON backups, copied addresses, personal notes you write, browser history, and data requests can still identify coins. Keep those private.
+
 ## The website
 
-The finished website is in the `docs` folder. It goes online when you switch on GitHub Pages: open **Settings → Pages**, choose **Deploy from a branch**, pick `main` and `/docs`, and press **Save**. The address is then `https://arthireum.github.io/solis/`.
+Run `npm run pages` to build the `docs` folder. It goes online when you switch on GitHub Pages: open **Settings → Pages**, choose **Deploy from a branch**, pick `main` and `/docs`, and press **Save**. The address is then `https://arthireum.github.io/solis/`.
 
 After changing anything under `worker/`, rebuild that folder, then commit and push.
 
@@ -103,7 +113,7 @@ The sun stands in for the O, and its middle is a command prompt. The site takes 
 | --- | --- |
 | `npm run dev` | Runs the live worker on loopback. |
 | `npm run demo` | Runs the demo locally with live API routes disabled. |
-| `npm test` | Runs the 87 build, chart, market data, ledger and standalone site checks with mocked providers. |
+| `npm test` | Runs build, chart, display, market data, ledger and standalone site checks with mocked providers. |
 | `npm run preview` | Writes the standalone demo to `dist/preview.html`. |
 | `npm run pages` | Writes the website to `docs` for GitHub Pages. |
 | `npm run site` | Writes the website to `dist/site` for any other host. |

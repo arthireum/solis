@@ -1,12 +1,12 @@
 # Solis assets
 
-The Solis logo belongs to the owner of this project. `logo.svg` is a vector drawing of it, and the app icons and `preview.jpg` are made from that. The illustrated fallback avatars (`avatars.webp`) and interface cues (`cues.wav`) ship with the simulator. The avatar art and audio samples were generated for this version. Token images loaded by a provider are external content.
+The Solis logo belongs to the owner of this project. `logo.svg` is a vector drawing of it, and the app icons and `preview.jpg` are made from that. The 75 token avatars (`avatars.webp`) and interface cues (`cues.wav`) ship with the simulator. The avatar art and audio samples were generated for this version. Token images loaded by a provider are external content.
 
 ## Third-party files in this folder
 
 - `lightweight-charts.js`: TradingView Lightweight Charts 5.4.0, Apache License 2.0. Its terms ask for a visible credit to TradingView, so keep the logo on the chart and the link in Preferences.
 - `archivo.woff2`: Archivo, SIL Open Font License 1.1. Subset to Latin.
-- `icons.svg`: Phosphor Icons, MIT License. The `candles` glyph was drawn for Solis.
+- `icons.svg`: Phosphor Icons, MIT License. The main navigation, visibility and April Fools glyphs were drawn for Solis.
 
 ## Archivo
 

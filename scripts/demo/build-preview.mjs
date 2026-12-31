@@ -5,8 +5,8 @@ import { sources, practiceSource } from '../assemble.mjs';
 const at = p => fileURLToPath(new URL(p, import.meta.url));
 const safe = s => s.replace(/<\/script/gi, '<\\/script');
 const s = sources();
-const css = s.css.replaceAll('{{font}}', 'data:font/woff2;base64,' + s.font);
-const js = s.js.replaceAll('{{version}}', 'demo file').replaceAll('{{practice}}', '');
+const css = s.css.replaceAll('{{portraits}}', 'data:image/webp;base64,' + s.portraits).replaceAll('{{font}}', 'data:font/woff2;base64,' + s.font);
+const js = s.js.replaceAll('{{version}}', 'offline file').replaceAll('{{practice}}', '');
 const page = s.shell.replace('<html ', '<html data-demo ')
   .replace(/<link rel="(icon|apple-touch-icon|manifest)"[^>]*>\n/g, '')
   .replace('<!--head-->', () => '<style>' + css + '</style>').replace('<!--icons-->', () => s.icons)
