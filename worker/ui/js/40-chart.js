@@ -368,7 +368,11 @@ const Chart = (() => {
   // Time left in the candle that is still open, under the price on the scale. Pointless on candles of a few seconds.
   const timeLeft = () => { const b = view.at(-1); return b && size() >= 15 && !R.on && conf().timer && (state === 'candles' || state === 'live') ? Math.ceil(b[0] + size() - Date.now() / 1000) : 0; };
   const clock = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, two = n => String(n).padStart(2, '0'); return (h ? h + ':' + two(m) : m) + ':' + two(s % 60); };
-  const timer = { coordinate: () => { const b = view.at(-1), y = b && main.priceToCoordinate((tip && tip.t === b[0] ? tip.c : b[4]) * drawnK); return num(y) ? y + .5 : -40; }, text: () => clock(timeLeft()), textColor: () => hue('--ink-2'), backColor: () => hue('--raise'), visible: () => timeLeft() > 0, tickVisible: () => false };
+  // As wide as the price above it, or the numbers of the scale would show beside it, and close enough to it that no other label gets in between.
+  const pen = document.createElement('canvas').getContext('2d'), HAIR = '\u200a';
+  const asWide = (text, like) => { pen.font = `${phone.matches ? 11 : 12}px ${FONT}`; const w = s => pen.measureText(s).width, side = HAIR.repeat(Math.max(0, Math.round((w(like) - w(text)) / 2 / (w(HAIR) || 1)))); return side + text + side; };
+  const shownPrice = () => { const d = main.lastValueData(false); return d.noData ? null : d.price; };
+  const timer = { coordinate: () => { const p = shownPrice(), y = p && main.priceToCoordinate(p); return num(y) ? y + .01 : -40; }, text: () => asWide(clock(timeLeft()), label(shownPrice() || 0)), textColor: () => hue('--ink-2'), backColor: () => hue('--raise'), visible: () => timeLeft() > 0, tickVisible: () => false };
   const rails = {
     host: null, attached(p) { this.host = p; }, detached() { this.host = null; }, updateAllViews() {}, priceAxisViews() { return this.scale ||= [timer]; },
     paneViews() { return this.views ||= [layer('bottom', (g, a) => { plan(g, a); zone(g, a); }), layer('normal', rules), layer('top', (g, a) => { dots.paint(g, a); labels(g); })]; },

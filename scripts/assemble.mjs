@@ -33,7 +33,7 @@ const localApi = () => 'const LocalApi = (() => {\nconst ASSETS = {};\n' + text(
 export function sources(standalone = false) {
   return {
     shell: text('ui/index.html'), css: joined('ui/styles', '.css').replaceAll('{{portraits}}', 'data:image/webp;base64,' + b64('ui/assets/avatars.webp')), icons: text('ui/assets/icons.svg').trim(),
-    js: "(() => {\n'use strict';\n" + text('market.js') + '\n' + (standalone ? localApi() : '') + joined('ui/js', '.js').replaceAll('{{cues}}', b64('ui/assets/cues.wav')) + '\n})();\n',
+    js: "(() => {\n'use strict';\n" + text('market.js') + '\n' + (standalone ? localApi() : '') + joined('ui/js', '.js').replaceAll('{{cues}}', b64('ui/assets/cues.wav')).replaceAll('{{number}}', JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version) + '\n})();\n',
     chart: text('ui/assets/lightweight-charts.js'), font: b64('ui/assets/archivo.woff2')
   };
 }

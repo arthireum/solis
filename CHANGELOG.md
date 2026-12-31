@@ -29,6 +29,7 @@
 ### Easier to follow
 
 - **How to read the trading screen** explains every line, mark and number in plain words. Open it from **Guide** in the bar at the bottom, from **More** on a phone, or in Preferences.
+- **About** in Preferences shows the version number, so you can tell which version a site is running.
 
 ### Fixed
 
