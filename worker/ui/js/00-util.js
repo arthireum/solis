@@ -6,7 +6,7 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const enc = encodeURIComponent;
 // Also true for a phone on its side, which is wide but very short. Keep in step with 5-phone.css.
 const phone = matchMedia('(max-width: 820px), (max-width: 1020px) and (max-height: 500px)');
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), canHover = matchMedia('(hover: hover) and (pointer: fine)');
 
 /* ---------- templates ----------
  * html`...` escapes every value it is given. Coin names are written by strangers, so nothing

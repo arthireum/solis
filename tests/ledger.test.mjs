@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { loadLedger } from './helpers.mjs';
 
 const POOL = 'P'.repeat(43), MINT = 'M'.repeat(43), NEXT = 'N'.repeat(43);
-async function setup(patch = {}, quote = {}) {
+async function setup(patch = {}, quote = {}, extra = {}) {
   const { Ledger, Market } = await loadLedger(); let t = Date.UTC(2026, 11, 29, 15);
   const quotes = { [POOL]: { pool: POOL, mint: MINT, symbol: 'DEMO', name: 'Demo', price: 1, cap: 1e6, liq: 100000, stage: 'pool', at: t, ...quote } }, events = [];
-  const L = Ledger.create({ quote: p => quotes[p], now: () => t, emit: (type, x) => events.push({ type, ...x }) });
+  const L = Ledger.create({ quote: p => quotes[p], now: () => t, emit: (type, x) => events.push({ type, ...x }), ...extra });
   L.S = { ...Ledger.initial(), ...patch };
   const price = p => { quotes[POOL] = { ...quotes[POOL], price: p, cap: p * 1e6, at: t }; };
   return { Ledger, Market, L, quotes, events, price, wait: ms => { t += ms; }, clock: () => t };
@@ -18,7 +18,6 @@ test('original ledger behaviour is unchanged: fees, balances, limits, profit, st
   L.execute(POOL, 'buy', 100);
   assert.equal(L.S.cash, 9899.7);
   assert.ok(L.S.positions[POOL].quantity < 100);
-  assert.throws(() => L.execute(POOL, 'buy', 100, { limit: 1 }), /does not meet/);
   assert.throws(() => L.execute(POOL, 'sell', 1000), /impact|Not enough/);
   price(1.2);
   L.execute(POOL, 'sell', L.S.positions[POOL].quantity);
@@ -98,6 +97,17 @@ test('dip, breakout, profit and stop orders each wait for the right direction', 
   const stop = L.place({ ...base, side: 'sell', pct: 50, limit: 1 }), q = L.S.positions[POOL].quantity; price(.95); L.tick(POOL); assert.equal(stop.status, 'Filled'); near(L.S.positions[POOL].quantity, q / 2);
 });
 
+test('a limit order is a trigger: once the market is there it fills at the market price, however big it is', async () => {
+  const { L, price } = await setup(RICH, THIN), base = { pool: POOL, mint: MINT, symbol: 'DEMO' };
+  const dip = L.place({ ...base, side: 'buy', amount: 2000, limit: .8, slip: 1 }); L.tick(POOL); assert.equal(dip.status, 'Working');
+  price(.8); L.tick(POOL); assert.equal(dip.status, 'Filled'); assert.equal(L.S.trades[0].reason, 'Limit'); assert.ok(L.S.trades[0].fill > .8, 'its own impact is part of the price it pays');
+});
+
+test('orders that fill by themselves pay the priority fee and bribe too', async () => {
+  const { L, price } = await setup(RICH, THIN, { sendFee: side => side === 'sell' ? 1.02 : 9 }); L.execute(POOL, 'buy', 100, { exits: [{ type: 'tp', at: 50, sell: 100 }] });
+  price(2); L.tick(POOL); assert.equal(L.S.trades[0].reason, 'Take profit'); assert.equal(L.S.trades[0].network, 1.02);
+});
+
 test('orders without a direction (old saves) keep their original meaning', async () => {
   const { L, price } = await setup(); L.S.limits = [{ id: 'x', pool: POOL, mint: MINT, symbol: 'DEMO', side: 'buy', amount: 100, limit: .9, status: 'Working', time: 1 }];
   L.tick(POOL); assert.equal(L.S.limits[0].status, 'Working'); price(.89); L.tick(POOL); assert.equal(L.S.limits[0].status, 'Filled');
@@ -143,6 +153,41 @@ test('round trips and statistics', async () => {
   assert.ok(s.best.roi > 90 && s.worst.roi < -45); assert.equal(Object.values(Ledger.byDay(L.S.trades))[0].sells, 3);
 });
 
+test('a price above your average entry is always a profit, and one below it always a loss', async () => {
+  const { L, quotes, price } = await setup({}, { liq: 40000 }), at = () => L.paper(quotes[POOL]).price;
+  for (const [side, size] of [['buy', 500], ['buy', 1500], ['sell', .5], ['buy', 300], ['sell', .3]]) {
+    L.execute(POOL, side, side === 'buy' ? size : L.S.positions[POOL].quantity * size, { slip: 100, network: .5 });
+    for (const p of [.7, .98, 1.02, 1.6]) { price(p); L.mark(quotes[POOL]); const pos = L.S.positions[POOL], g = L.worth(pos) - pos.cost; assert.equal(Math.sign(g), Math.sign(at() - pos.entry), side + ' ' + size + ' at ' + p); near(g / pos.cost, at() / pos.entry - 1, 1e-9); }
+    price(1);
+  }
+});
+
+test('average entry and average exit tell exactly what a trade made', async () => {
+  const { Ledger, L, price, wait } = await setup(), sell = f => L.execute(POOL, 'sell', L.S.positions[POOL].quantity * f, { network: .1 });
+  L.execute(POOL, 'buy', 200, { network: .1 }); price(1.5); L.execute(POOL, 'buy', 300, { network: .1 }); let t = Ledger.lastTrip(L.S.trades, MINT); assert.equal(t.open, true); near(t.entry, L.S.positions[POOL].entry, 1e-12); assert.equal(t.exit, null);
+  price(2); wait(1000); sell(.5); t = Ledger.lastTrip(L.S.trades, MINT); near(t.exit / t.entry - 1, L.S.positions[POOL].realized / (t.spent / 2), 1e-9); near(t.entry, L.S.positions[POOL].entry, 1e-12); // selling does not move your entry
+  price(1.2); wait(1000); sell(1); t = Ledger.lastTrip(L.S.trades, MINT); assert.ok(!t.open); near((t.exit / t.entry - 1) * 100, t.roi, 1e-9); near(t.back - t.spent, t.pnl, 1e-9); near(L.S.cash, 10000 + t.pnl, 1e-9); assert.equal(t.buys + ' ' + t.sells, '2 2');
+  L.execute(POOL, 'buy', 100); const again = Ledger.lastTrip(L.S.trades, MINT); assert.ok(again.open && again.buys === 1, 'buying back starts a new trade'); near(again.entry, L.S.positions[POOL].entry, 1e-12); assert.equal(Ledger.lastTrip(L.S.trades, NEXT), null);
+});
+
+test('one coin summed up: in, out, still held and the result always add up', async () => {
+  const { L, quotes, price, wait } = await setup({}, { liq: 60000 }), sum = () => L.ride(POOL, MINT), sell = f => L.execute(POOL, 'sell', L.S.positions[POOL].quantity * f, { slip: 100, network: .3 }); assert.equal(sum(), null);
+  L.execute(POOL, 'buy', 400, { slip: 100, network: .3 }); assert.equal(sum().exit, null); assert.equal(sum().madePct, null); wait(5000); price(1.8); sell(.4); wait(5000); price(.7); L.execute(POOL, 'buy', 200, { slip: 100, network: .3 }); price(1.1); L.mark(quotes[POOL]);
+  const a = sum(); assert.ok(a.open); near(a.pnl, a.sold + a.value - a.bought, 1e-9); near(a.pnl, a.up + a.made, 1e-9); near(a.pct, a.pnl / a.bought * 100, 1e-9); near(a.upPct, (L.paper(quotes[POOL]).price / a.entry - 1) * 100, 1e-9); assert.deepEqual([a.buys, a.sells], [2, 1]); assert.ok(a.exit > a.entry && a.madePct > 0 && a.left > 0 && a.left < 1); near(L.S.cash, 10000 - a.bought + a.sold, 1e-9);
+  wait(5000); sell(1); const b = sum(); assert.ok(!b.open && b.to > b.from && b.value === 0); near(b.pnl, b.sold - b.bought, 1e-9); near(L.S.cash, 10000 + b.pnl, 1e-9); near((b.exit / b.entry - 1) * 100, b.pct, 1e-9); wait(5000); L.execute(POOL, 'buy', 50); assert.ok(sum().open && sum().sold === 0, 'the next buy starts from zero');
+});
+
+test('selling your initials pays back exactly what you put in, costs and impact included', async () => {
+  const { L, price, wait } = await setup({}, { liq: 40000, tf: { m5: { vol: 1e6 } } }); L.execute(POOL, 'buy', 1000, { slip: 100, network: 1 }); assert.equal(L.initials(POOL, { network: 1 }), null, 'nothing to take out while you are not up');
+  wait(3600e3); price(2.5); const share = L.initials(POOL, { network: 1 }); assert.ok(share > 40 && share < 50, share + '% of the bag'); L.execute(POOL, 'sell', L.S.positions[POOL].quantity * share / 100, { slip: 100, network: 1 });
+  const p = L.S.positions[POOL]; near(p.sold, p.bought, .01); near(L.S.cash, 10000, .01); assert.equal(L.initials(POOL, { network: 1 }), null, 'and only once');
+});
+
+test('your own spike never reaches the equity line or your risk limits', async () => {
+  const { L, wait, quotes, clock } = await setup({ fee: 0, maxPosition: 100 }, { liq: 40000 }); L.snapshot(true); L.execute(POOL, 'buy', 3000, { slip: 100 }); L.mark(quotes[POOL]); assert.ok(L.metrics().equity > 10400); wait(1000); quotes[POOL].at = clock(); L.snapshot(true); near(L.S.equity.at(-1)[1], 10000, 1);
+  L.S.prefs.lossLimit = 3; wait(6 * 3600e3); quotes[POOL].at = clock(); L.mark(quotes[POOL]); assert.ok(L.metrics().settled < 9700, 'once the spike has faded the cost of the impact is real'); assert.throws(() => L.execute(POOL, 'buy', 10), /loss limit/);
+});
+
 test('folding away old fills keeps realized profit intact', async () => {
   const { L } = await setup(); L.S.trades = Array.from({ length: 4000 }, (_, i) => ({ id: String(i), time: i, pool: POOL, mint: MINT, symbol: 'X', side: 'sell', quantity: 1, fill: 1, fee: .1, pnl: 1 })); L.execute(POOL, 'buy', 10); assert.equal(L.S.trades.length, 4000); near(L.metrics().realized, 4000);
 });
@@ -175,14 +220,15 @@ test('a big buy lifts the pool by the constant-product amount, and selling strai
   const { L, quotes } = await setup(RICH, THIN), a = L.execute(POOL, 'buy', 2000, { slip: 50 });
   near(a.fp, 1.1); near(a.moved, 21); near(L.paper(quotes[POOL]).price, 1.21); near(L.paper(quotes[POOL]).cap, 1.21e6, 1e-3); assert.equal(L.S.trades[0].moved, 21);
   assert.equal(quotes[POOL].price, 1, 'the real quote is never touched');
-  near(L.metrics().equity, 10000, 1e-6); // your own spike is neither a profit nor an instant loss
+  near(L.metrics().equity, 8000 + 2000 / 1.1 * 1.21, 1e-6); // the position counts at the price on screen, like on a real terminal
+  near(L.metrics().settled, 10000, 1e-6); // with your own spike left out it is neither a profit nor an instant loss
   const b = L.execute(POOL, 'sell', L.S.positions[POOL].quantity, { slip: 50 }); near(b.fp, 1.1); near(L.S.cash, 10000, 1e-6); near(L.pushAt(POOL), 0);
   const { L: P } = await setup({}, THIN); P.execute(POOL, 'buy', 2000, { slip: 50 }); P.execute(POOL, 'sell', P.S.positions[POOL].quantity, { slip: 50 }); near(P.S.cash, 10000 - 12, 1e-6); // 0.3% each way
 });
 
 test('splitting a buy into small pieces does not dodge the impact', async () => {
   const one = (await setup(RICH, THIN)).L, many = (await setup(RICH, THIN)).L; one.execute(POOL, 'buy', 2000, { slip: 50 }); for (let i = 0; i < 20; i++) many.execute(POOL, 'buy', 100);
-  near(many.S.positions[POOL].quantity, one.S.positions[POOL].quantity, 1e-6); near(many.pushAt(POOL), one.pushAt(POOL), 1e-9); near(many.metrics().equity, 10000, 1e-6);
+  near(many.S.positions[POOL].quantity, one.S.positions[POOL].quantity, 1e-6); near(many.pushAt(POOL), one.pushAt(POOL), 1e-9); near(many.metrics().equity, one.metrics().equity, 1e-6); near(many.metrics().settled, 10000, 1e-6);
 });
 
 test('the same holds on the launch curve', async () => {

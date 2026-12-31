@@ -69,6 +69,10 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     }
     return sum;
   }
+  // Some of the large orders come from the coin's own creator. Most creators do it rarely, a few keep selling, and some never trade.
+  const creator = c => address(c.seed + 9), orderAt = (c, j) => (j + hash(c.seed + 61, j)) * c.tide;
+  const newest = (c, t) => { const m = Math.floor(t / c.tide); return orderAt(c, m) <= t ? m : m - 1; }; // the last large order placed by this time
+  const byCreator = (c, j) => hash(c.seed + 88, j) < (c.insider ??= Math.max(0, hash(c.seed, 77) * .15 - .035));
   const small = (c, t, k) => { const e = 2 * hash(c.seed + 9, k) - 1; return c.calm * gust(c, t) * (.0065 * noise(c.seed + 7, t / 9000) + .0038 * noise(c.seed + 8, t / 2300) + .0053 * e * e * e); };
   const wave = (c, t) => { const s = c.seed; return .42 * noise(s, t / (2.7 * DAY)) + .2 * noise(s + 1, t / (15 * HOUR)) + .12 * noise(s + 2, t / (3.7 * HOUR)) + .07 * noise(s + 3, t / (55 * MIN)) + .042 * noise(s + 4, t / (13 * MIN)) + .024 * noise(s + 5, t / (3.4 * MIN)) + .013 * noise(s + 6, t / 47000); };
   // How much of a launch curve has been sold right after trade k.
@@ -96,12 +100,19 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
   function tradesOf(c, from, to) {
     const out = []; let was = stateAt(c, from - 1);
     for (let k = from; k <= to; k++) {
-      const x = stateAt(c, k), usd = dollars(was, x), buy = x.root >= was.root, big = usd > was.side * .012; if (usd >= .5 && x.t > c.created)
-        out.push({ k, at: x.t, side: buy ? 'buy' : 'sell', usd, price: x.price, tokens: usd / Math.sqrt(was.price * x.price), wallet: wallets[Math.floor(big ? hash(c.seed + 8, k) * 7 : Math.pow(hash(c.seed + 8, k), 1.7) * wallets.length)] });
+      const x = stateAt(c, k), usd = dollars(was, x), buy = x.root >= was.root, big = usd > was.side * .012, j = newest(c, x.t), dev = big && j !== newest(c, was.t) && byCreator(c, j); if (usd >= .5 && x.t > c.created)
+        out.push({ k, at: x.t, side: buy ? 'buy' : 'sell', usd, price: x.price, tokens: usd / Math.sqrt(was.price * x.price), wallet: dev ? creator(c) : wallets[Math.floor(big ? hash(c.seed + 8, k) * 7 : Math.pow(hash(c.seed + 8, k), 1.7) * wallets.length)] });
       was = x;
     }
     return out;
   }
+  // The creator's own trades since a moment, however long ago.
+  function creatorTrades(c, from) {
+    const out = [], end = now(); for (let j = Math.max(newest(c, Math.max(from, c.created)), newest(c, end) - 4000); orderAt(c, j) <= end; j++) { if (!byCreator(c, j)) continue; const k = lastTrade(c, orderAt(c, j)) + 1; if (timeOf(c, k) > end) continue; const t = tradesOf(c, k, k)[0]; if (t?.wallet === creator(c) && t.at >= from) out.push(t); }
+    return out;
+  }
+  // The highest price in the coin's life, from a sample of it. A chart that shows more detail may still find a slightly higher one.
+  function peak(c) { const t = now(), age = t - c.created; if (!c.top || t > c.top.at + MIN) { let p = c.top?.p || 0; for (const b of candles(c, Math.max(MIN, Math.ceil(age / 160 / MIN) * MIN), c.top ? 3 : 170)) p = Math.max(p, b[2]); c.top = { at: t, p }; } return c.top.p; }
   const capAt = (c, t) => priceAt(c, t) * 1e9;
   // Share of the pool traded per ms, measured once from the coin's own small trades, plus its large ones.
   function flowOf(c) {
@@ -140,7 +151,7 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
   const geckoList = list => ({ data: list.map(c => geckoPool(c)), included: [{ id: 'solana_' + WSOL, type: 'token', attributes: { address: WSOL, name: 'Wrapped SOL', symbol: 'SOL', image_url: null } }, ...list.map(c => ({ id: 'solana_' + c.mint, type: 'token', attributes: { address: c.mint, name: c.name, symbol: c.symbol, decimals: 6, image_url: 'missing.png' } }))] });
   function jupToken(c, t = now()) {
     const s = w => { const x = span(c, t, w); return { priceChange: x.change, buyVolume: x.vol * (x.buys / Math.max(1, x.buys + x.sells)), sellVolume: x.vol * (x.sells / Math.max(1, x.buys + x.sells)), numBuys: x.buys, numSells: x.sells, numTraders: Math.ceil((x.buys + x.sells) * .55), holderChange: +(noise(c.seed + 40, t / w) * 3).toFixed(2) }; }, price = priceAt(c, t);
-    return { id: c.mint, name: c.name, symbol: c.symbol, icon: null, decimals: 6, circSupply: 1e9, totalSupply: 1e9, dev: address(c.seed + 9), launchpad: /pump$/.test(c.mint) ? 'pump.fun' : undefined, firstPool: { id: c.pool, createdAt: new Date(c.created).toISOString() }, holderCount: holdersAt(c, t), audit: { mintAuthorityDisabled: !c.mintOn, freezeAuthorityDisabled: !c.freezeOn, topHoldersPercentage: c.top10, devBalancePercentage: c.dev, devMints: 1 + Math.floor(hash(c.seed, 14) * 9), devMigrations: Math.floor(hash(c.seed, 15) * 3) }, organicScore: +(hash(c.seed, 16) * 90).toFixed(1), organicScoreLabel: hash(c.seed, 16) > .6 ? 'high' : hash(c.seed, 16) > .3 ? 'medium' : 'low', isVerified: false, usdPrice: price, mcap: price * 1e9, fdv: price * 1e9, liquidity: c.stage === 'pool' ? price * 1e9 * c.share : null, stats5m: s(W.m5), stats1h: s(W.h1), stats6h: s(W.h6), stats24h: s(W.h24) };
+    return { id: c.mint, name: c.name, symbol: c.symbol, icon: null, decimals: 6, circSupply: 1e9, totalSupply: 1e9, dev: creator(c), launchpad: /pump$/.test(c.mint) ? 'pump.fun' : undefined, firstPool: { id: c.pool, createdAt: new Date(c.created).toISOString() }, holderCount: holdersAt(c, t), audit: { mintAuthorityDisabled: !c.mintOn, freezeAuthorityDisabled: !c.freezeOn, topHoldersPercentage: c.top10, devBalancePercentage: c.dev, devMints: 1 + Math.floor(hash(c.seed, 14) * 9), devMigrations: Math.floor(hash(c.seed, 15) * 3) }, organicScore: +(hash(c.seed, 16) * 90).toFixed(1), organicScoreLabel: hash(c.seed, 16) > .6 ? 'high' : hash(c.seed, 16) > .3 ? 'medium' : 'low', isVerified: false, usdPrice: price, mcap: price * 1e9, fdv: price * 1e9, liquidity: c.stage === 'pool' ? price * 1e9 * c.share : null, stats5m: s(W.m5), stats1h: s(W.h1), stats6h: s(W.h6), stats24h: s(W.h24) };
   }
   // Candles of any length, newest first. Recent ones are built from every single trade, older ones from a sample.
   function candles(c, size, limit, before = null) {
@@ -228,5 +239,5 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     const x = answer(url);
     return x === undefined ? new Response('{}', { status: 404 }) : body(x);
   }
-  return { fetch: mockFetch, coins, byPool, priceAt, solPrice, outages, WSOL, candles, since, pair: dexPair, established: est, newest: () => launches()[0], progress, CURVE: { K, TOK0, SALE } };
+  return { fetch: mockFetch, coins, byPool, priceAt, solPrice, outages, WSOL, candles, since, creatorTrades, peak, pair: dexPair, established: est, newest: () => launches()[0], progress, CURVE: { K, TOK0, SALE } };
 }

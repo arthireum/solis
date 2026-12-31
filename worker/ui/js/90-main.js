@@ -5,7 +5,7 @@ const marketButton = () => html`<button class="market-mode ${DEMO ? 'sim' : ''}"
 act['market-mode'] = () => openSheet('market-mode', () => sheetFrame('Market data', html`
   <p>All orders use paper funds. Each market keeps a separate portfolio on this device.</p>
   <div class="list-menu">
-  ${DEMO_ONLY ? html`<p class="mute">Open the hosted terminal to access live markets.</p>` : html`<button data-a="use-live">${icon('pulse')}<b>Live market ${!DEMO ? '· selected' : ''}</b><small>Public Solana prices. Fills pause when quotes expire.</small></button>`}
+  ${DEMO_ONLY ? html`<p class="mute">Open the hosted terminal to access live markets.</p>` : html`<button data-a="use-live">${icon('pulse')}<b>Live market ${!DEMO ? '· selected' : ''}</b><small>Real Solana prices. Trading pauses while a price is out of date.</small></button>`}
   <button data-a="use-practice">${icon('prompt')}<b>Demo market ${DEMO ? '· selected' : ''}</b><small>Simulated tokens, trades and prices. Works offline.</small></button>
   <button data-a="feeds">${icon('plug')}<b>Data sources</b><small>Check availability and refresh quotes.</small></button>
   </div>`));
@@ -37,8 +37,9 @@ region('status', null, () => {
     ${DEMO && !DEMO_ONLY ? html`<button data-a="use-live" class="retry-mode">${icon('refresh')}${mode === 'offline' ? 'Retry live feed' : 'Use live feed'}</button>` : ''}
     <span class="gap"></span>
     <button data-a="instant" class="${p.instant ? 'on' : ''}" title="Float instant trade over the chart (I)">${icon('bolt')}Instant trade</button>
-    <button data-a="exits-flip" class="${p.exits.on ? 'on' : ''}">${icon('shield')}Auto exits ${p.exits.on ? 'on' : 'off'}</button>
+    <button data-a="exits-flip" class="${p.exits.on ? 'on' : ''}" title="Adds your take profit and stop loss to every new buy">${icon('shield')}Auto TP/SL ${p.exits.on ? 'on' : 'off'}</button>
     ${now.view === 'trade' ? html`<button data-a="rail-flip" class="rail-btn" aria-label="Toggle markets" title="Show or hide markets">${icon('rail')}</button>` : ''}
+    <button data-a="guide" title="What every line, mark and number means">${icon('info')}Guide</button>
     <button data-a="keys" title="Keyboard shortcuts (?)">${icon('keys')}Shortcuts</button>
     <span class="clock-readout">${clockText(Date.now())}</span>`);
 });
@@ -49,12 +50,12 @@ region('banner', null, () => {
   const el = $('banner');
   const failed = !DEMO && ((!navigator.onLine) || (now.view === 'trade' && !current()?.price && lists.trending?.error));
   el.hidden = !failed;
-  if (failed) paint(el, html`<span>Live quotes unavailable. New fills need a fresh quote.</span><button class="link" data-a="again">Retry</button><button class="link" data-a="use-practice">Demo market</button>`);
+  if (failed) paint(el, html`<span>Live prices unavailable. Trading needs a fresh price.</span><button class="link" data-a="again">Retry</button><button class="link" data-a="use-practice">Demo market</button>`);
 });
 addEventListener('online', () => { for (const t of tasks) t.next = 0; redraw(); beat(); }); addEventListener('offline', () => redraw());
 
 /* ---------- keyboard ---------- */
-const KEYS = [['/', 'Search for a coin'], ['1 to 7', 'Switch screens'], ['B or S', 'Buy or sell side of the ticket'], ['J and K', 'Next or previous coin in the list'], ['[ and ]', 'Shorter or longer candles'], ['L', 'Watch this coin'], ['M', 'Market cap or price'], ['F', 'Full screen chart'], ['P', 'Next order preset'], ['I', 'Float instant trade over the chart'], ['Q W E R', 'Instant buy, amounts 1 to 4', 1], ['A S D F', 'Instant sell, amounts 1 to 4', 1], ['?', 'Show this list']];
+const KEYS = [['/', 'Search for a coin'], ['1 to 7', 'Switch screens'], ['B or S', 'Buy or sell side of the ticket'], ['J and K', 'Next or previous coin in the list'], ['[ and ]', 'Shorter or longer candles'], ['L', 'Watch this coin'], ['M', 'Market cap or price'], ['F', 'Full screen chart'], ['P', 'Next order preset'], ['I', 'Float instant trade over the chart'], ['Q W E R', 'Instant buy, amounts 1 to 4', 1], ['A S D F', 'Instant sell, amounts 1 to 4', 1], ['Z', 'Sell initials: get back what you put in', 1], ['?', 'Show this list']];
 act.keys = () => openSheet('keys', () => sheetFrame('Keyboard shortcuts', html`<div class="keys">${KEYS.map(([k, d, armed]) => html`<div class="kv"><span>${d}${armed ? html`<small>Only while instant trade floats over the chart</small>` : ''}</span><span>${k.split(' ').map(w => /^(to|or|and)$/.test(w) ? w + ' ' : html`<kbd>${w}</kbd> `)}</span></div>`)}</div>${prefs().hotkeys ? '' : html`<p class="why">Shortcuts are switched off in Preferences.</p>`}`));
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return act.find(); }
@@ -62,7 +63,7 @@ addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !prefs().hotkeys || phone.matches || document.querySelector('dialog[open]') || e.target.closest('input,textarea,select,[contenteditable]')) return;
   const k = e.key.toLowerCase(), trade = now.view === 'trade', x = trade && current(), run = f => { e.preventDefault(); f(); };
   if (k === '/') return run(act.find); if (k === '?') return run(act.keys); const n = Number(k); if (n >= 1 && n <= 7) return run(() => go(VIEWS[n - 1]));
-  if (trade && x && prefs().instant && !Chart.replaying) { const b = 'qwer'.indexOf(k), s = 'asdf'.indexOf(k); if (b >= 0) return run(() => act['instant-buy']({ dataset: { v: amounts()[b] } })); if (s >= 0) return run(() => act['instant-sell']({ dataset: { v: prefs().sells[s] } })); }
+  if (trade && x && prefs().instant && !Chart.replaying) { const b = 'qwer'.indexOf(k), s = 'asdf'.indexOf(k); if (b >= 0) return run(() => act['instant-buy']({ dataset: { v: amounts()[b] } })); if (s >= 0) return run(() => act['instant-sell']({ dataset: { v: prefs().sells[s] } })); if (k === 'z') return run(() => act.initials({ dataset: { p: x.pool } })); }
   if (k === 'i') return run(act.instant); if (k === 'p') return run(() => act.preset({ dataset: { v: (prefs().preset + 1) % 3 } })); if (!trade) return;
   if (k === 'b' || k === 's') return run(() => { act.side({ dataset: { v: k === 'b' ? 'buy' : 'sell' } }); setTimeout(() => $('t-amount')?.select(), 20); }); if (k === 'l' && x) return run(() => act.watch({ dataset: { p: x.pool } })); if (k === 'm') return run(act.unit); if (k === 'f') return run(act['chart-full']);
   if (k === '[' || k === ']') return run(() => { const f = Object.keys(SIZES), i = f.indexOf(frameNow()) + (k === ']' ? 1 : -1); if (f[i]) act.frame({ dataset: { v: f[i] } }); });
@@ -94,7 +95,7 @@ jobs(40, ['discover'], () => !!D.meta || D.mode === 'top' || D.mode === 'boosted
 jobs(150, ['discover'], () => true, () => loadList('metas', () => Net.ask('metas')));
 jobs(30, ['trenches'], () => true, loadTrenches);
 jobs(3, ['trade'], () => !!now.pool, loadTape);
-jobs(1, ['trade'], () => !!now.pool, () => { Chart.retry(); Chart.live(); if (Math.abs(engine.pushAt(now.pool)) >= .001) redraw('head', 'hold', 'tradebar', 'rail'); }); // opens the next candle on time, and your own push fades a little every second
+jobs(1, ['trade'], () => !!now.pool, () => { Chart.retry(); Chart.live(); Chart.tick(); if (Math.abs(engine.pushAt(now.pool)) >= .001) redraw(...priced()); }); // opens the next candle on time, and your own push fades a little every second
 jobs(50, ['trade'], () => !!now.pool, () => Chart.load(true));
 jobs(180, ['trade'], () => !!current()?.mint, () => loadFacts(current()));
 jobs(60, ['trackers'], () => !!WT.open, () => loadWallet(WT.open, true));

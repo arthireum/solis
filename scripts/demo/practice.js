@@ -25,6 +25,8 @@ window.SolisPractice = {
   },
   // The open coin reads the simulator directly, so its chart can follow every trade instead of waiting for the next request.
   quote: pool => known(pool, c => ({...Market.fromDex(mock.pair(c)), at: Date.now()}), null),
+  creator: (pool, since) => known(pool, c => mock.creatorTrades(c, since), []),
+  peak: pool => known(pool, c => mock.peak(c), null),
   trades: (pool, since) => known(pool, c => mock.since(c, since), []),
   candles: (pool, seconds, limit, before) => known(pool, c => mock.candles(c, seconds * 1000, limit, before ? before * 1000 : null).reverse(), []),
   solPrice: t => mock.solPrice(t)

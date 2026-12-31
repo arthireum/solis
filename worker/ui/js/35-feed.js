@@ -37,7 +37,7 @@ const Feed = (() => {
     const t = Date.now(), had = tapes.get(pool), fresh = named(pool, window.SolisPractice.trades(pool, Math.max(heard.get(pool) || 0, t - 6 * 60000))); if (!fresh.length && had) return;
     if (fresh.length) heard.set(pool, fresh.at(-1).at); trades(pool, fresh); tapes.set(pool, { data: merge(fresh.reverse(), had?.data), at: t, error: null });
     const x = window.SolisPractice.quote(pool); if (x) { ingest(x, x.at); if (leader && engine.tick(pool)) { save(); redraw(); } }
-    chartLive(); if (t - drawn > 320) { drawn = t; redraw('head', 'hold', 'tradebar', 'instant', 'ticket'); } if (t - listed > 800) { listed = t; redraw('dock', 'rail'); }
+    chartLive(); if (t - drawn > 320) { drawn = t; redraw(...priced()); } if (t - listed > 800) { listed = t; redraw('dock'); }
   }
   // Called whenever the screen or the coin changes.
   function sync() { if (sim() && now.view === 'trade') { ticker = ticker || setInterval(play, 170); play(); } else if (ticker) { clearInterval(ticker); ticker = null; } }
@@ -51,7 +51,7 @@ const Feed = (() => {
     streamed.set(x.pool, { price, native, at: t }); if (streamed.size > 60) streamed.delete(streamed.keys().next().value);
     trades(x.pool, [trade]); tapes.set(x.pool, { ...had, data: merge([trade], had?.data), at: t, error: null });
     ingest({ ...x, price, priceNative: native, cap: x.price && num(x.cap) ? x.cap * price / x.price : x.cap, source: 'PumpPortal' }, t); if (leader && engine.tick(x.pool)) { save(); redraw(); }
-    chartLive(); redraw('head', 'hold', 'tradebar', 'instant', 'ticket', 'dock');
+    chartLive(); redraw(...priced(), 'dock');
   }
 
   return { trades, quote, since, sync, told, get running() { return !!ticker; } };

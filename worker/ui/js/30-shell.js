@@ -57,7 +57,8 @@ function drawTabs() {
 }
 act.more = () => openSheet('more', () => sheetFrame('More', html`<div class="list-menu">
   ${!phone.matches && window.innerWidth <= 935 ? html`<a href="#trenches" data-a="leave">${icon('shovel')}<b>Trenches</b><small>Follow new launches and migrations</small></a>` : ''}
-  <a href="#activity" data-a="leave">${icon('receipt')}<b>Activity</b><small>Orders, alerts and fills</small></a>
+  <a href="#activity" data-a="leave">${icon('receipt')}<b>Activity</b><small>Orders, trades and alerts</small></a>
+  <button data-a="guide">${icon('info')}<b>How to read the trading screen</b><small>Lines, marks and numbers in plain words</small></button>
   <a href="#trackers" data-a="leave">${icon('binoculars')}<b>Public activity</b><small>Read-only address lookup</small></a>
   <a href="#research" data-a="leave">${icon('sparkle')}<b>Research</b><small>Hand a coin to Grok or Claude</small></a>
   <a href="#prefs" data-a="leave">${icon('tune')}<b>Preferences</b><small>Orders, fees, look, backup</small></a>
@@ -114,7 +115,7 @@ function notice(title, body, pool) {
 let slips = []; const slipMax = () => phone.matches ? 1 : 4;
 function toast(text, o = {}) {
   const id = Ledger.uid(), s = { id, text, ...o, ends: Date.now() + (o.ms || (o.trade ? (phone.matches ? (o.trade.side === 'buy' ? 2600 : 4200) : 6500) : o.kind === 'wait' ? 25000 : phone.matches ? 3200 : 4800)) }; if (o.replaces) slips = slips.filter(x => x.id !== o.replaces);
-  if (o.key || o.trade) slips = slips.filter(x => !x.key || (o.key && x.key !== o.key)); // the newest note of its kind is enough, and a fill clears them
+  if (o.key || o.trade) slips = slips.filter(x => (!x.key || (o.key && x.key !== o.key)) && !(o.trade && x.trade?.pool === o.trade.pool)); // the newest note of its kind is enough, and a fill clears them
   slips = [...slips, s].slice(-slipMax()); drawToasts(); return id;
 }
 const dropToast = id => { slips = slips.filter(s => s.id !== id); drawToasts(); };
@@ -128,7 +129,7 @@ setInterval(() => { const t = Date.now(), keep = slips.filter(s => s.ends > t ||
 // Every fill prints a paper receipt.
 function receipt(s) {
   const t = s.trade, sell = t.side === 'sell', x = Q.get(t.pool) || {}, roi = sell && t.basis > 0 ? t.pnl / t.basis * 100 : null, gone = t.reason === 'Written off';
-  return html`<div class="toast paper" data-k="${s.id}">${coinPic({ mint: t.mint, symbol: t.symbol, icon: x.icon }, 34)}<div><b>${gone ? 'Wrote off ' : sell ? (s.closed ? 'Sold all ' : 'Sold ') : 'Bought '}${t.symbol}</b>${gone ? html`<small>No liquidity was left to sell into</small>` : html`<small>${phone.matches ? money(t.quantity * t.fill) : usd(t.quantity * t.fill)} at ${num(t.cap) ? money(t.cap) + ' MC' : raw(priceText(t.fill))}${s.why ? ', ' + s.why.toLowerCase() : ''}</small><small>Costs ${usd(t.fee + (t.network || 0))}, ${Math.abs(t.moved || 0) >= 1 ? 'moved the price ' + pct(t.moved) : 'impact ' + t.impact.toFixed(t.impact < 1 ? 2 : 1) + '%'}${s.took && Math.abs(t.moved || 0) < 1 ? ', filled in ' + (s.took / 1000).toFixed(2) + 's' : ''}</small>`}</div>
+  return html`<div class="toast paper" data-k="${s.id}">${coinPic({ mint: t.mint, symbol: t.symbol, icon: x.icon }, 34)}<div><b>${gone ? 'Wrote off ' : sell ? (s.closed ? 'Sold all ' : 'Sold ') : 'Bought '}${t.symbol}</b>${gone ? html`<small>No liquidity was left to sell into</small>` : html`<small>${phone.matches ? money(t.quantity * t.fill) : usd(t.quantity * t.fill)} at ${num(t.cap) ? money(t.cap) + ' MC' : raw(priceText(t.fill))}${s.why ? ', ' + s.why.toLowerCase() : ''}</small><small>Fees ${usd(t.fee + (t.network || 0))}, ${Math.abs(t.moved || 0) >= 1 ? 'moved the price ' + pct(t.moved) : 'price impact ' + t.impact.toFixed(t.impact < 1 ? 2 : 1) + '%'}${s.took && Math.abs(t.moved || 0) < 1 ? ', filled in ' + (s.took / 1000).toFixed(2) + 's' : ''}</small>`}</div>
     ${sell ? html`<div class="slip-pnl ${tone(t.pnl)}"><b>${gain(t.pnl)}</b><small>${pct(roi)}</small></div>` : ''}<div class="slip-go">${sell && s.closed ? html`<button data-a="share" data-m="${t.mint}">Share</button>` : now.pool !== t.pool || now.view !== 'trade' ? html`<button data-a="coin" data-p="${t.pool}">View</button>` : ''}<button data-a="drop" data-id="${s.id}" aria-label="Dismiss">${icon('x')}</button></div></div>`;
 }
 const oops = (e, fix) => { toast(e.message || String(e), { kind: 'bad', ...(fix ? { do: fix, ms: 6000 } : {}) }); chime.no(); buzz([20, 40, 20]); };
@@ -153,12 +154,15 @@ const fillShown = t => { Chart.touch(t); if (now.pool !== t.pool || Math.abs(t.m
 
 /* ---------- sheets and questions ---------- */
 let sheet = null;
+// Settings opened from the phone's order ticket lie on top of it: putting them away brings the ticket back.
+const OVER_TICKET = ['presets', 'exits', 'scenarios'];
 function openSheet(name, view, o = {}) {
-  sheet = { name, view, ...o }; const d = $('sheet'); d.className = 'sheet ' + (o.look || ''); d.style.transform = ''; paint($('sheet-in'), view());
+  sheet = { under: sheet?.name === 'ticket' && OVER_TICKET.includes(name) ? sheet : null, ...o, name, view }; const d = $('sheet'); d.className = 'sheet ' + (o.look || ''); d.style.transform = ''; paint($('sheet-in'), view());
   if (!d.open) d.showModal(); if (o.focus) $('sheet-in').querySelector(o.focus)?.focus(); else if (!phone.matches) $('sheet-in').querySelector('input:not([type=checkbox]),textarea')?.focus(); drawToasts();
 }
 const drawSheet = () => { if (sheet) paint($('sheet-in'), sheet.view()); };
-function closeSheet() { const d = $('sheet'); if (d.open) d.close(); }
+function closeSheet() { const d = $('sheet'), under = sheet?.under; if (under) { sheet.closed?.(); return openSheet(under.name, under.view, under); } if (d.open) d.close(); }
+$('sheet').addEventListener('cancel', e => { if (sheet?.under) { e.preventDefault(); closeSheet(); } });
 $('sheet').addEventListener('close', () => { const was = sheet; sheet = null; was?.closed?.(); redraw(); });
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
 act.close = closeSheet;
@@ -180,16 +184,18 @@ function ask({ title, body, yes = 'Continue', no = 'Cancel', danger }) {
 }
 
 /* ---------- small menus ---------- */
+// items: a list, or a function that draws a panel. A panel stays open while you use what is in it.
+const drawMenu = () => { const m = $('menu'); if (!m.hidden && m._view) paint(m, m._view()); };
 function openMenu(items, at) {
-  const m = $('menu'); m._html = null; paint(m, items.map(i => i === '-' ? raw('<hr>') : i.head ? html`<p>${i.head}</p>` : i.href ? html`<a role="menuitem" href="${i.href}" target="_blank" rel="noopener noreferrer">${icon(i.icon || 'out')}${i.text}</a>` : html`<button role="menuitem" class="${i.tone || ''}" data-n="${items.indexOf(i)}">${icon(i.icon || 'next')}${i.text}</button>`));
+  const m = $('menu'), panel = typeof items === 'function'; m._html = null; m._view = panel ? items : null; m.classList.toggle('panel', panel); paint(m, panel ? items() : items.map(i => i === '-' ? raw('<hr>') : i.head ? html`<p>${i.head}</p>` : i.href ? html`<a role="menuitem" href="${i.href}" target="_blank" rel="noopener noreferrer">${icon(i.icon || 'out')}${i.text}</a>` : html`<button role="menuitem" class="${i.tone || ''}" data-n="${items.indexOf(i)}">${icon(i.icon || 'next')}${i.text}</button>`));
   m.hidden = false; m._items = items; m._done = at.done; const r = m.getBoundingClientRect(), anchored = Number.isFinite(at.bottom);
-  const x = anchored ? at.right - r.width : at.x;
+  const x = panel ? at.left : anchored ? at.right - r.width : at.x;
   const y = anchored ? (at.bottom + r.height + 14 <= innerHeight ? at.bottom + 6 : at.top - r.height - 6) : at.y;
   const pad = getComputedStyle(document.body), left = 8 + (parseFloat(pad.paddingLeft) || 0), right = 8 + (parseFloat(pad.paddingRight) || 0); // clear of the notch when a phone is on its side
   m.style.left = clamp(x, left, Math.max(left, innerWidth - r.width - right)) + 'px'; m.style.top = clamp(y, 8, innerHeight - r.height - 8) + 'px'; m.querySelector('button,a')?.focus({ preventScroll: true });
 }
 const closeMenu = () => { const m = $('menu'); m.hidden = true; m._done?.(); m._done = null; };
-$('menu').addEventListener('click', e => { const b = e.target.closest('button'); closeMenu(); if (b) $('menu')._items[b.dataset.n]?.run?.(); });
+$('menu').addEventListener('click', e => { if ($('menu')._view) return; const b = e.target.closest('button'); closeMenu(); if (b) $('menu')._items[b.dataset.n]?.run?.(); });
 addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu')) closeMenu(); }, true);
 $('menu').addEventListener('keydown', e => { if (!/Arrow(Up|Down)/.test(e.key)) return; e.preventDefault(); const l = [...$('menu').querySelectorAll('button,a')], i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length]?.focus(); });
 

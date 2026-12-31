@@ -100,3 +100,11 @@ test('new players can buy as much as they like, and old settings are carried ove
   const mine = Ledger.initial(); mine.prefs.presets[0].slip = mine.slippage = 7; mine.maxPosition = 40; mine.prefs.buys = [20, 40, 60, 80]; const kept = Ledger.load(mine);
   assert.deepEqual([kept.slippage, kept.prefs.presets[0].slip, kept.maxPosition, kept.prefs.buys], [7, 7, 40, [20, 40, 60, 80]], 'limits and amounts somebody chose stay'); assert.deepEqual(Ledger.load(structuredClone(kept)), kept, 'and loading it again changes nothing more');
 });
+test('orders start with the settings of a real app, kept apart for buys and sells', async () => {
+  const { Ledger, L } = await desk(), [first] = L.S.prefs.presets; assert.deepEqual(first.buy, { slip: 20, prio: .001, tip: .01 }); assert.deepEqual(first.sell, { slip: 40, prio: .001, tip: .01 }); assert.equal(L.S.fee, 1);
+  const v4 = Ledger.initial(); Object.assign(v4, { slippage: 100, fee: .3 }); v4.prefs.v = 4; v4.prefs.preset = 2; v4.prefs.unit = 'price'; v4.prefs.presets = [{ slip: 100, net: .0005 }, { slip: 50, net: .002 }, { slip: 15, net: .01 }]; const next = Ledger.load(structuredClone(v4));
+  assert.deepEqual(next.prefs.presets, Ledger.speeds()); assert.deepEqual([next.fee, next.prefs.preset, next.prefs.unit], [1, 0, 'price'], 'only what was never changed moves');
+  v4.fee = .5; v4.prefs.presets[1] = { slip: 33, net: .004 }; const mine = Ledger.load(structuredClone(v4)); assert.equal(mine.fee, .5); assert.deepEqual(mine.prefs.presets[1].sell, { slip: 33, prio: .004, tip: 0 }, 'settings somebody chose are carried over to both sides'); assert.deepEqual(Ledger.load(structuredClone(mine)), mine);
+  const quiet = Ledger.initial(); quiet.prefs.v = 4; quiet.prefs.chart.lines = false; const c = Ledger.load(quiet).prefs.chart; assert.deepEqual([c.lines, c.entry, c.exit, c.zone], [true, false, false, false], 'lines somebody switched off stay off');
+  mine.prefs.presets[0].buy = { slip: 'x', prio: -4, tip: 1e9 }; assert.deepEqual(Ledger.load(structuredClone(mine)).prefs.presets[0].buy, { slip: 100, prio: 0, tip: 1 }, 'and damaged ones are cleaned');
+});

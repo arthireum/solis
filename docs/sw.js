@@ -1,7 +1,7 @@
 // Keeps the app shell available offline and lets alerts show as system notifications.
 // Market data is never stored here: every /api/ request goes straight to the network.
 // All addresses are relative to this file, so the site also works inside a folder.
-const NAME = 'solis-79cb0b3041', FILES = ["./","assets/app.90ed7015c1.css","assets/chart.c46c8cf0ec.js","assets/app.d68bfb7b4c.js","assets/practice.b9ef645847.js","assets/archivo.8c61b16637.woff2","icon.svg","icon-192.png"], HOME = new URL('./', self.location), at = u => u.pathname.slice(HOME.pathname.length);
+const NAME = 'solis-bd2b04a383', FILES = ["./","assets/app.5350c4866f.css","assets/chart.c46c8cf0ec.js","assets/app.f871299e8a.js","assets/practice.ff156a9bdc.js","assets/archivo.8c61b16637.woff2","icon.svg","icon-192.png"], HOME = new URL('./', self.location), at = u => u.pathname.slice(HOME.pathname.length);
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^(solis|memelab)-/.test(k) && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

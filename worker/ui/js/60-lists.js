@@ -40,7 +40,7 @@ function hideCoin(x) { engine.S.hidden[x.mint] = { symbol: x.symbol, at: Date.no
 /* ---------- ribbon ---------- */
 region('ribbon', null, () => {
   const S = engine.S, held = Object.values(S.positions), watch = Object.values(S.watch), el = $('ribbon'); el.hidden = phone.matches || !(held.length + watch.length); if (el.hidden) return;
-  paint(el, html`${held.map(p => { const g = (worthOf(p) / p.cost - 1) * 100; return html`<a class="held" href="#t-${p.pool}" data-a="coin" data-p="${p.pool}" data-k="h${p.pool}" title="Your position">${coinPic(p, 18)}<b>${p.symbol}</b><span class="${tone(g)}">${pct(g)}</span></a>`; })}${held.length && watch.length ? html`<hr data-k="gap">` : ''}${watch.map(w => { const x = live(w), k = winKey(); return html`<a href="#t-${x.pool}" data-a="coin" data-p="${x.pool}" data-k="w${x.pool}" title="On your watchlist">${coinPic(x, 18)}<b>${x.symbol}</b><span class="mute">${capOf(x)}</span><span class="${ptone(chg(x, k))}">${pct(chg(x, k))}</span></a>`; })}`);
+  paint(el, html`${held.map(p => { const g = engine.ride(p.pool, p.mint).pct; return html`<a class="held" href="#t-${p.pool}" data-a="coin" data-p="${p.pool}" data-k="h${p.pool}" title="Your position">${coinPic(p, 18)}<b>${p.symbol}</b><span class="${tone(g)}">${pct(g)}</span></a>`; })}${held.length && watch.length ? html`<hr data-k="gap">` : ''}${watch.map(w => { const x = live(w), k = winKey(); return html`<a href="#t-${x.pool}" data-a="coin" data-p="${x.pool}" data-k="w${x.pool}" title="On your watchlist">${coinPic(x, 18)}<b>${x.symbol}</b><span class="mute">${capOf(x)}</span><span class="${ptone(chg(x, k))}">${pct(chg(x, k))}</span></a>`; })}`);
 });
 
 /* ---------- side list ---------- */
@@ -71,20 +71,21 @@ const railRows = () => {
   const metric = x => ui.railSort === 'change' ? chg(x) : x[ui.railSort];
   return !ui.railSort || ui.railSort === 'rank' ? list : list.sort((a,b) => (metric(b) ?? -Infinity) - (metric(a) ?? -Infinity));
 };
+const worthCell = r => r ? html`<div class="vals"><b>${hide(lean(r.value))}</b><small class="${ptone(r.pct)}">${pct(r.pct)}</small></div>` : '';
 region('rail', ['trade'], () => {
   if (phone.matches || !prefs().rail) return; const t = prefs().railTab, l = lists[t === 'new' ? 'fresh' : 'trending'] || {}, rows = railRows(), k = winKey();
   paint($('rail-top'), html`<div class="market-head row between"><h2>Markets</h2><div class="row">
     <button class="ghost ${filterCount(filterOf('rail')) || (ui.railSort && ui.railSort !== 'rank') ? 'on':''}" data-a="rail-options" title="Sort and filter" aria-label="Sort and filter">${icon('tune')}</button>
     <button class="ghost" data-a="find" title="Find a token" aria-label="Find a token">${icon('search')}</button></div></div>
     <div class="rail-tabs">${RAIL.map(([v,n,i])=>html`<button title="${n}" aria-label="${n}" data-a="rail-tab" data-v="${v}" class="${t===v?'on':''}">${icon(i)}${['new','trending'].includes(v) ? n : ''}</button>`)}</div>
-    <div class="rail-cols"><span>Token</span><span>Trend</span><button data-a="rail-win">MC / ${prefs().win} ${icon('down')}</button></div>
+    <div class="rail-cols"><span>Token</span><span>Trend</span>${t === 'held' ? html`<span class="end">Value / PnL</span>` : html`<button data-a="rail-win">MC / ${prefs().win} ${icon('down')}</button>`}</div>
     ${t==='trending' && /paid boosts/i.test(l.source || '') ? html`<small class="amber">Paid boosts · trending unavailable</small>` : ''}`);
   paint($('rail-list'), rows.length ? rows.map(x=>html`<div class="rrow ${x.pool===now.pool?'sel':''}" data-k="${x.pool}" data-row="${x.pool}">
     <a class="cover" href="#t-${x.pool}" data-a="coin" data-p="${x.pool}" aria-label="Open ${x.symbol}"></a>
     ${coinPic(x,36,x.curve?.progress)}
     <div class="who"><b>${x.symbol}</b><small>${x.created ? ago(x.created) : venue(x)} ${isWatched(x)?icon('star-on'):''}</small></div>
     ${railTrend(x,k)}
-    <div class="vals"><b>${capOf(x)}</b><small class="${ptone(chg(x,k))}">${pct(chg(x,k),2)}</small></div>${zap(x)}</div>`) : t === 'watch' ? nothing('Nothing watched yet', 'Press the star on any coin to keep it here.') : t === 'held' ? nothing('No open positions', 'Coins you buy show up here.') : l.data?.length ? nothing('No matches', 'Change the market filters to see more coins.',html`<button class="btn" data-a="filter" data-v="rail">Filters</button>`) : l.error ? nothing('List unavailable', l.error, html`<button class="btn small" data-a="again">Try again</button>`) : bones(9));
+    ${worthCell(t === 'held' && engine.ride(x.pool, x.mint)) || html`<div class="vals"><b>${capOf(x)}</b><small class="${ptone(chg(x,k))}">${pct(chg(x,k),2)}</small></div>`}${zap(x)}</div>`) : t === 'watch' ? nothing('Nothing watched yet', 'Press the star on any coin to keep it here.') : t === 'held' ? nothing('No open positions', 'Coins you buy show up here.') : l.data?.length ? nothing('No matches', 'Change the market filters to see more coins.',html`<button class="btn" data-a="filter" data-v="rail">Filters</button>`) : l.error ? nothing('List unavailable', l.error, html`<button class="btn small" data-a="again">Try again</button>`) : bones(9));
 });
 act['rail-tab'] = el => { prefs().railTab = el.dataset.v; save(); redraw('rail'); if (el.dataset.v === 'new') loadFresh(); }; act['rail-flip'] = () => { prefs().rail = !prefs().rail; save(); applyLook(); redraw(); };
 act.again = () => { for (const t of tasks) t.next = 0; beat(); };
@@ -170,7 +171,7 @@ const Stream = (() => {
 
 /* ---------- search ---------- */
 const P5 = { q: '', hits: null, at: 0, busy: false, error: null, pick: 0 };
-const COMMANDS = () => [['Go to Trenches', 'shovel', () => go('trenches')], ['Go to Discover', 'compass', () => go('discover')], ['Go to Portfolio', 'wallet', () => go('portfolio')], ['Go to Activity', 'receipt', () => go('activity')], ['Look up public activity', 'binoculars', () => go('trackers')], ['Preferences', 'tune', () => go('prefs')], ...(phone.matches ? [] : [[prefs().instant ? 'Put instant trade back in the side column' : 'Float instant trade over the chart', 'bolt', act.instant]]), [(prefs().exits.on ? 'Turn off' : 'Turn on') + ' auto exits', 'shield', act['exits-flip']], [(prefs().sound ? 'Mute' : 'Unmute') + ' sounds', 'sound', act.sound], ...(phone.matches ? [] : [['Keyboard shortcuts', 'keys', act.keys]]), ['Download a backup', 'save', () => act.backup()]];
+const COMMANDS = () => [['Go to Trenches', 'shovel', () => go('trenches')], ['Go to Discover', 'compass', () => go('discover')], ['Go to Portfolio', 'wallet', () => go('portfolio')], ['Go to Activity', 'receipt', () => go('activity')], ['Look up public activity', 'binoculars', () => go('trackers')], ['Preferences', 'tune', () => go('prefs')], ...(phone.matches ? [] : [[prefs().instant ? 'Put instant trade back in the side column' : 'Float instant trade over the chart', 'bolt', act.instant]]), [(prefs().exits.on ? 'Turn off' : 'Turn on') + ' auto TP/SL', 'shield', act['exits-flip']], ['How to read the trading screen', 'info', () => act.guide()], [(prefs().sound ? 'Mute' : 'Unmute') + ' sounds', 'sound', act.sound], ...(phone.matches ? [] : [['Keyboard shortcuts', 'keys', act.keys]]), ['Download a backup', 'save', () => act.backup()]];
 const paletteRows = () => { const q = P5.q.trim().toLowerCase(); if (!q) return [...engine.S.recent.map(x => ({ coin: live(x) })), ...COMMANDS().slice(0, 4).map(c => ({ cmd: c }))]; return [...(P5.hits || []).slice(0, 24).map(x => ({ coin: live(x) })), ...COMMANDS().filter(c => c[0].toLowerCase().includes(q)).map(c => ({ cmd: c }))]; };
 act.find = () => { closeSheet(); Object.assign(P5, { q: '', hits: null, error: null, pick: 0 }); drawPalette(); const d = $('palette'); if (!d.open) d.showModal(); $('pal-q').value = ''; $('pal-q').focus(); };
 const closePalette = () => { if ($('palette').open) $('palette').close(); };

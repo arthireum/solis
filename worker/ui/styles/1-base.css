@@ -12,7 +12,7 @@
   --accent: #ff921c; --accent-ink: #1f0e00; --accent-soft: #2e1c0d;
   --up: #36e3a2; --up-ink: #041e15; --up-soft: #12362d;
   --down: #ff4a70; --down-ink: #29060f; --down-soft: #3b1522;
-  --amber: #ffe25a; --amber-soft: #2f2a10; --blue: #80b6ff; --blue-soft: #18263f;
+  --amber: #ffe25a; --amber-soft: #2f2a10; --blue: #80b6ff; --blue-soft: #18263f; --violet: #b99cff;
   --paper: #f2f4f8; --paper-2: #d9dee8; --paper-ink: #10141e; --paper-mute: #5b657a;
   --shade: 0 18px 50px rgb(0 0 0 / .55); --veil: rgb(5 7 12 / .68);
   --wide: 104%; --norm: 100%; --thin: 96%;
@@ -26,7 +26,7 @@
   --ink: #10141e; --ink-2: #364053; --ink-3: #586378;
   --accent: #ad4f00; --accent-ink: #fff; --accent-soft: #fdeedd;
   --up: #08794a; --up-ink: #fff; --up-soft: #d3f0e0; --down: #c4124f; --down-ink: #fff; --down-soft: #fbdce6;
-  --amber: #6b5f00; --amber-soft: #f5edbd; --blue: #1f66b8; --blue-soft: #dfeafa; --shade: 0 16px 44px rgb(20 30 60 / .2); --veil: rgb(20 28 48 / .4);
+  --amber: #6b5f00; --amber-soft: #f5edbd; --blue: #1f66b8; --blue-soft: #dfeafa; --violet: #6b3fc4; --shade: 0 16px 44px rgb(20 30 60 / .2); --veil: rgb(20 28 48 / .4);
 }
 /* Blue and orange for people who cannot separate red and green. Orange means a loss here, so the accent steps back to a neutral. */
 :root[data-colors=safe] { --up: #5ab4ff; --up-ink: #04121f; --up-soft: #17304a; --down: #ff9a4d; --down-ink: #221003; --down-soft: #45290f; --accent: #eef1f6; --accent-ink: #10141e; --accent-soft: #283043; --sun: var(--accent); --sun-ink: var(--accent-ink); }

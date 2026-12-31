@@ -40,17 +40,24 @@ Three things work differently without a server:
 
 1. Choose **Live market** for public Solana data or **Demo market** for simulated prices. The two portfolios are separate.
 2. Pick a coin from Markets or Discover. You can also press `/` and paste the full mint address. Check the pool, price, liquidity and quote age.
-3. Tap an amount under **Instant trade** and it fills right away: $100, $500, $1K or $2.5K to buy, 25, 50, 75 or 100% to sell. On a phone the same buttons sit under your thumb, below the chart. The pencil opens a keypad for any other amount, and the ticket on a computer has limit orders, SOL sizing and presets. Change the button amounts in **Preferences**.
+3. Tap an amount under **Instant trade** and it fills right away: $100, $500, $1K or $2.5K to buy, 25, 50, 75 or 100% to sell. On a phone the same buttons sit under your thumb, below the chart. The pencil opens a keypad for any other amount, and the ticket on a computer has limit orders, SOL sizing and automatic exits. Change the button amounts in **Preferences**. **P1, P2 and P3** each hold a slippage limit, priority fee and bribe, apart for buys and sells.
 4. Use **Scenarios** on a market buy to see estimated costs and how a later sale could change the result. **Max** checks paper cash, fees, position size and available depth. The estimate can change before the order fills.
 5. Open **Portfolio** for holdings, realized results and paper cash. **Activity** lists paper orders, alerts and fills. Desktop shortcuts are under `?`. Sound, reduced motion, execution delay, presets and backup controls are in **Preferences**.
 
 ## Reading the chart
 
-- **Your own trades are part of the chart.** A buy lifts the newest candle by what the pool's formula gives for that amount, and a sale drops it. The bigger the order and the thinner the pool, the bigger the candle. **B** and **S** bubbles mark your fills, a dashed line marks your average cost, and the words "from you" show how much of the price is your own doing. The move fades as other people trade.
+- **Your own trades are part of the chart.** A buy lifts the newest candle by what the pool's formula gives for that amount, and a sale drops it. The bigger the order and the thinner the pool, the bigger the candle. **B** and **S** bubbles mark your fills, and the words "from you" show how much of the price is your own doing. The move fades as other people trade.
+- **Avg entry** is the orange line: what you paid per coin on average, fees included. **Avg exit** is the light line: what you got per coin for the part you sold. The label on each shows your profit or loss, and the area between your entry and the price is green while you are up and red while you are down.
+- **TP, SL, trailing stops, limit orders and alerts** each have a line with a label. Drag the label to move it, or press its × to remove it.
+- **DEV** marks a trade by the wallet that launched the coin. **ATH** is the highest price the coin has reached. The small timer under the price shows when the next candle starts. **Display** turns any of these on or off.
 - **Market cap or price.** The chart, the header and the lists start on market cap, because $118K is easier to read than $0.000118. The **MC | Price** switch beside the big number changes it.
 - **1, 5, 15 and 30 second candles** sit beside the usual ones. In the live market they are built from single trades, so they reach back only as far as the list of recent trades. The grey part before that is an estimate.
 - **Small tags with a dollar amount** mark large trades by other people. Tap one, or one of your own bubbles, to read it.
-- Drag a stop, target, order or alert line to move it. Right-click, or press and hold on a phone, to act on a price.
+- Right-click the chart, or press and hold on a phone, to place an order or an alert at that price.
+
+Under the buttons on a computer, and above them on a phone, are the four numbers trading apps show for every coin. **Bought** is everything you put in, **Sold** is everything you got back, **Holding** is what your coins count for at the price on screen, and **PnL** is sold plus holding, minus bought. **Sell initials** (Init on a phone) sells just enough to get back what you put in.
+
+**Guide**, in the bar at the bottom or under **More** on a phone, explains every line, mark and number in plain words.
 
 Solis looks at the device and picks a phone, tablet or computer layout by itself. **Preferences → Appearance** shows which one it chose.
 
@@ -68,9 +75,11 @@ Public endpoints can be delayed, rate-limited or unavailable. The data indicator
 
 On a first visit with no saved account or selected token, a failed or slow discovery request can open the labelled demo. Choose **Live market** to retry. Opening `/?market=live` explicitly keeps the live feed selected, even during an outage.
 
-- New portfolios start with no impact limit, so any amount up to your cash fills, however far it moves the price. Set a limit under **Preferences → Order presets**. A limit you chose in an earlier version is kept.
+- Any amount up to your cash fills, however far it moves the price. The impact is shown before you trade. Slippage only covers how far the price runs away while the order is on its way, and an order that passes it fails.
+- A trade costs a 1% trading fee, plus the priority fee and bribe of the preset that is on. P1 starts with 0.001 and 0.01 SOL. Both are under **Preferences**. Automatic exits pay the same as a sell you make yourself.
+- A limit order waits for its target and then trades at the market price, your own impact included.
 - Market orders normally request a fresh quote before filling. Impact, fees, an optional wait and adverse price movement can change or block the result. A quote over 35 seconds old cannot fill an order. SOL sizing pauses without a recent conversion price. If the conversion price is unavailable, USD estimates exclude the simulated network fee.
-- The model uses half of reported pool liquidity or the virtual reserves of a launch curve. **My price impact** adds a temporary local price move to the chart. It fades with volume and never moves the real market. Disable it under Indicators to see the underlying prices only. Alerts, automatic exits and profit marks use the underlying market.
+- The model uses half of reported pool liquidity or the virtual reserves of a launch curve. **My price impact** adds a temporary local price move to the chart. It fades with volume and never moves the real market. Turn it off under **Display** to see the underlying prices only. Your profit follows the price on screen. **If you sell all now** shows what you would really get after your own impact and fees. Your own push never sets off your orders, exits or alerts.
 - Scenarios estimate the proceeds of a future sale after your own impact fades. They assume constant-product reserves and fixed fee settings. They cannot predict fills, tax tokens, routing, bots or outages.
 - Orders, automatic exits and alerts only run while the page is open and the browser lets it run. A suspended tab can miss moves. Missed orders are never filled retroactively. Replay uses a separate $1,000 practice session.
 
@@ -94,7 +103,7 @@ The sun stands in for the O, and its middle is a command prompt. The site takes 
 | --- | --- |
 | `npm run dev` | Runs the live worker on loopback. |
 | `npm run demo` | Runs the demo locally with live API routes disabled. |
-| `npm test` | Runs the 79 build, chart, market data, ledger and standalone site checks with mocked providers. |
+| `npm test` | Runs the 87 build, chart, market data, ledger and standalone site checks with mocked providers. |
 | `npm run preview` | Writes the standalone demo to `dist/preview.html`. |
 | `npm run pages` | Writes the website to `docs` for GitHub Pages. |
 | `npm run site` | Writes the website to `dist/site` for any other host. |

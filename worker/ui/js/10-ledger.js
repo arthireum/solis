@@ -17,9 +17,15 @@ const Ledger = (() => {
   const uid = () => { try { return crypto.randomUUID(); } catch { return 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } };
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
+  // What an order is sent with, kept apart for buys and sells the way real terminals do. slip: how far the price may run away from
+  // you while the order travels, in percent. prio and tip: SOL paid to get in quickly. The first one holds Axiom's own starting
+  // values. slip and net on the preset itself are only there so an older build can still open the save.
+  const speed = (buy, sell, prio, tip) => ({ slip: buy, net: +(prio + tip).toFixed(6), buy: { slip: buy, prio, tip }, sell: { slip: sell, prio, tip } });
+  const speeds = () => [speed(20, 40, 0.001, 0.01), speed(20, 40, 0.0005, 0.001), speed(35, 50, 0.005, 0.02)];
+
   const defaultPrefs = () => ({
     v: 0, theme: 'ink', compact: false, colors: 'classic', unit: 'price', frame: '5m', win: '1h', railTab: 'trending', rail: true, dock: 260,
-    chart: { type: 'candles', volume: true, ema1: false, ema2: false, vwap: false, log: false, currency: 'usd', lines: true, fills: true, whales: true },
+    chart: { type: 'candles', volume: true, ema1: false, ema2: false, vwap: false, log: false, currency: 'usd', lines: true, fills: true, whales: true, entry: true, exit: true, zone: true, dev: true, watched: true, peak: true, timer: true },
     pay: 'usd', quickBuy: 100, quickSol: 1, buys: [50, 100, 250, 500], buysSol: [0.5, 1, 2, 5], sells: [25, 50, 75, 100],
     preset: 0, presets: [{ slip: 5, net: 0.0005 }, { slip: 12, net: 0.002 }, { slip: 25, net: 0.01 }],
     exits: { on: false, rules: [{ type: 'sl', at: 20, sell: 100 }, { type: 'tp', at: 50, sell: 50 }, { type: 'tp', at: 100, sell: 100 }] },
@@ -54,20 +60,29 @@ const Ledger = (() => {
     }
     for (const k of Object.keys(CHOICES)) if (!CHOICES[k].includes(out[k])) out[k] = base[k];
     out.exits.rules = list(out.exits.rules).filter(okRule).slice(0, 8);
-    out.presets = out.presets.map((p, i) => ({ slip: num(p?.slip) ? clamp(p.slip, 0.1, 100) : base.presets[i].slip, net: num(p?.net) ? clamp(p.net, 0, 1) : base.presets[i].net }));
+    out.presets = out.presets.map((p, i) => {
+      const pick = (v, lo, hi, or) => num(v) ? clamp(v, lo, hi) : or, slip = pick(p?.slip, 0.1, 100, base.presets[i].slip), net = pick(p?.net, 0, 1, base.presets[i].net), side = x => ({ slip: pick(x?.slip, 0.1, 100, slip), prio: pick(x?.prio, 0, 1, net), tip: pick(x?.tip, 0, 1, 0) });
+      return { slip, net, buy: side(p?.buy), sell: side(p?.sell) };
+    });
     for (const k of ['buys', 'buysSol']) out[k] = out[k].map((v, i) => v > 0 ? v : base[k][i]); out.sells = out.sells.map((v, i) => v > 0 && v <= 100 ? v : base.sells[i]);
     out.volume = clamp(out.volume, 0, 1);
     out.preset = clamp(Math.floor(out.preset) || 0, 0, 2);
     return out;
   }
 
-  // Version 4 starts people off differently: market cap on screen, one-minute candles, and room for a buy that really moves
-  // a small coin. It runs once per portfolio and only replaces settings that still have their old starting value.
+  // Some versions start people off differently. Each step runs once per portfolio and only replaces settings that still have their
+  // old starting value.
   function upgrade(S) {
-    const p = S.prefs; if (p.v >= 4) return S; p.v = 4; p.unit = 'cap'; if (p.frame === '5m') p.frame = '1m';
-    if (S.maxPosition === 25) S.maxPosition = 100;
-    if (String(p.buys) === '50,100,250,500') p.buys = [100, 500, 1000, 2500];
-    if (String(p.presets.map(x => x.slip)) === '5,12,25') { p.presets = [{ slip: 100, net: 0.0005 }, { slip: 50, net: 0.002 }, { slip: 15, net: 0.01 }]; p.preset = 0; S.slippage = 100; }
+    const p = S.prefs, slips = String(p.presets.map(x => x.slip));
+    if (p.v < 4) { // market cap on screen, one-minute candles, and room for a buy that really moves a small coin
+      p.unit = 'cap'; if (p.frame === '5m') p.frame = '1m'; if (S.maxPosition === 25) S.maxPosition = 100;
+      if (String(p.buys) === '50,100,250,500') p.buys = [100, 500, 1000, 2500];
+      if (slips === '5,12,25') S.slippage = 100;
+    }
+    if (p.v < 5) { // the fee and order settings a real app starts you with
+      if (S.fee === 0.3) S.fee = 1; if (slips === '5,12,25' || slips === '100,50,15') { p.presets = speeds(); p.preset = 0; }
+      if (p.chart.lines === false) { p.chart.lines = true; p.chart.entry = p.chart.exit = p.chart.zone = false; } p.v = 5; // one switch became several
+    }
     return S;
   }
 
@@ -75,7 +90,7 @@ const Ledger = (() => {
     const s = initial(); if (!saved || saved.version !== 1 || !num(saved.cash)) return upgrade(s);
     const out = { ...s, ...saved, prefs: readPrefs(saved.prefs), ai: { ...s.ai, ...object(saved.ai) }, watch: object(saved.watch), hidden: object(saved.hidden), carry: { ...s.carry, ...object(saved.carry) } };
     // First visit after the upgrade: carry the old slippage setting into preset 1.
-    if (!saved.prefs && num(saved.slippage)) out.prefs.presets[0].slip = clamp(saved.slippage, 0.1, 50);
+    if (!saved.prefs && num(saved.slippage)) { const q = out.prefs.presets[0]; q.slip = q.buy.slip = q.sell.slip = clamp(saved.slippage, 0.1, 50); }
     if (!num(out.start) || out.start <= 0) out.start = s.start;
     out.positions = Object.fromEntries(Object.values(object(saved.positions)).filter(okPosition).map(p => [p.pool, { ...cleanCoin(p), exits: exitsOf(p) }]));
     out.trades = list(saved.trades).filter(okTrade).map(t => ({ ...t, symbol: word(t.symbol, 32) || '?' })); out.limits = list(saved.limits).filter(okOrder).map(o => ({ ...o, symbol: word(o.symbol, 32) || '?' }));
@@ -113,7 +128,8 @@ const Ledger = (() => {
   }
 
   /* ---------- the engine ---------- */
-  function create({ quote, now = Date.now, emit = () => {} }) {
+  // sendFee(side): what your priority fee and bribe cost right now. Orders that fill by themselves pay it too.
+  function create({ quote, now = Date.now, emit = () => {}, sendFee = () => 0 }) {
     const L = { S: initial() };
 
     const fresh = pool => { const x = quote(pool); return !!x && num(x.at) && x.at <= now() + 1000 && now() - x.at <= FRESH_MS && num(x.price) && x.price > 0 && !!Market.depth(x); };
@@ -147,36 +163,57 @@ const Ledger = (() => {
       const pools = Object.keys(all); if (pools.length > 80) delete all[pools.reduce((a, b) => all[a].at(-1)[0] <= all[b].at(-1)[0] ? a : b)];
     }
 
-    // What a position counts for. Once a pool's liquidity is gone the last price means nothing: nobody is left to buy.
-    // Your own spike is never counted as profit: the coins that caused it are worth what selling them back would pay.
-    function worth(p) {
+    // What a position counts for: its coins at the price on screen, the way every real terminal counts it. So a price above your
+    // average entry always shows a profit. Once a pool's liquidity is gone the last price means nothing: nobody is left to buy.
+    const worth = p => p.dead ? 0 : p.quantity * (num(p.mark) && p.mark > 0 ? p.mark : p.entry) * Math.exp(pushAt(p.pool));
+    // The same with your own spike left out: the coins that caused it are worth what selling them back would pay. The equity line
+    // and your risk limits use this, so pushing up a thin coin yourself never counts as a gain there.
+    function settled(p) {
       if (p.dead) return 0; const at = num(p.mark) && p.mark > 0 ? p.mark : p.entry, value = p.quantity * at, s = pushAt(p.pool); if (!s) return value; if (s < 0) return value * Math.exp(s);
       const e = pushes(p.pool).at(-1), depth = e[5] * Math.sqrt(at / e[4]), mine = depth * (1 - Math.exp(-s / 2));
       return value >= mine ? value - mine + depth * (Math.exp(s / 2) - 1) : value * Math.exp(s / 2) / (Math.exp(-s / 2) + value / depth);
     }
     function metrics() {
-      const S = L.S; let value = 0, cost = 0, stale = 0, count = 0;
-      for (const p of Object.values(S.positions)) { value += worth(p); cost += p.cost; count++; if (!p.markAt || now() - p.markAt > FRESH_MS) stale++; }
+      const S = L.S; let value = 0, sober = 0, cost = 0, stale = 0, count = 0;
+      for (const p of Object.values(S.positions)) { value += worth(p); sober += settled(p); cost += p.cost; count++; if (!p.markAt || now() - p.markAt > FRESH_MS) stale++; }
       const realized = S.trades.reduce((a, t) => a + (t.pnl || 0), 0) + S.carry.pnl, equity = S.cash + value;
-      return { value, cost, unreal: value - cost, realized, equity, pnl: equity - S.start, stale, count };
+      return { value, cost, unreal: value - cost, realized, equity, settled: S.cash + sober, pnl: equity - S.start, stale, count };
     }
 
     const midnight = (t = now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
     // Today's result, measured from the last value before midnight. Added cash is not a gain.
-    function today() {
+    function today(equity = metrics().equity) {
       const S = L.S, from = midnight(), older = (S.trades.at(-1)?.time ?? from) < from, ref = S.equity.filter(e => e[0] < from).at(-1) || (older ? S.equity[0] : null);
-      const base = ref ? ref[1] + S.flows.filter(f => f[0] > ref[0]).reduce((a, f) => a + f[1], 0) : S.start, pnl = metrics().equity - base;
+      const base = ref ? ref[1] + S.flows.filter(f => f[0] > ref[0]).reduce((a, f) => a + f[1], 0) : S.start, pnl = equity - base;
       return { pnl, pct: base > 0 ? pnl / base * 100 : 0 };
     }
+
+    // The newest round trip in a coin. The chart and the panels ask many times a second, so it is worked out once per fill.
+    const seen = { list: null, n: 0, id: null, by: new Map() };
+    function trip(mint) {
+      const list = L.S.trades, id = list[0]?.id; if (seen.list !== list || seen.n !== list.length || seen.id !== id) { Object.assign(seen, { list, n: list.length, id }); seen.by.clear(); }
+      if (!seen.by.has(mint)) seen.by.set(mint, lastTrip(list, mint)); return seen.by.get(mint);
+    }
+    // Your money in one coin the way terminals sum it up: what went in, what came out, what you still hold and the result. While you
+    // hold it this is the open position, afterwards the last trade you finished. up: the part still held. made: the part already sold.
+    function ride(pool, mint) {
+      const p = L.S.positions[pool], t = trip(p?.mint || mint); if (!p && (!t || t.open)) return null;
+      if (!p) return { open: false, bought: t.spent, sold: t.back, value: 0, pnl: t.pnl, pct: t.roi, entry: t.entry, exit: t.exit, up: 0, upPct: null, made: t.pnl, madePct: t.roi, buys: t.buys, sells: t.sells, from: t.opened, to: t.closed, left: 0, trip: t };
+      const value = worth(p), bought = p.bought || p.cost, sold = p.sold || 0, made = p.realized || 0, basis = bought - p.cost, mine = t?.open ? t : null;
+      return { open: true, p, bought, sold, value, pnl: made + value - p.cost, pct: (made + value - p.cost) / bought * 100, entry: p.entry, exit: sold > 0 ? mine?.exit || null : null, up: value - p.cost, upPct: (value / p.cost - 1) * 100, made, madePct: basis > bought * 1e-9 ? made / basis * 100 : null,
+        buys: mine?.buys || 0, sells: mine?.sells || 0, from: mine?.opened || p.openedAt || 0, to: null, left: mine?.inQty ? p.quantity / mine.inQty : null, trip: mine };
+    }
+
+    const stopped = () => { const limit = L.S.prefs.lossLimit; return limit > 0 && today(metrics().settled).pct <= -limit; }; // the daily loss limit has been reached
 
     // What a launch curve still has for sale, as a multiple of its depth. A pool has no such end.
     const left = x => x.curve?.vTok > 0 && num(x.curve.progress) ? Math.max(0, x.curve.vTok / (Market.PUMP.tokens - Market.PUMP.forSale) - 1) : Infinity;
     // A quote-sized ceiling, rounded down by the ticket in the selected currency.
     function maxBuy(pool, { slip = L.S.slippage, network = 0 } = {}) {
-      if (!fresh(pool) || (L.S.prefs.lossLimit > 0 && today().pct <= -L.S.prefs.lossLimit)) return 0;
+      if (!fresh(pool) || stopped()) return 0;
       const q = quote(pool), x = paper(q), depth = Market.depth(x).usd;
       const cash = (L.S.cash - network) / (1 + feePct(x) / 100);
-      const room = metrics().equity * L.S.maxPosition / 100 - (L.S.positions[pool]?.quantity || 0) * q.price;
+      const room = metrics().settled * L.S.maxPosition / 100 - (L.S.positions[pool]?.quantity || 0) * q.price;
       return Math.max(0, Math.min(cash, room, slip >= 100 ? depth * MOST : depth * slip / 100, left(x) * depth * .999));
     }
     // Exit on a future constant-product pool after the local push has decayed.
@@ -204,15 +241,22 @@ const Ledger = (() => {
       const pct = feePct(x), fee = gross * pct / 100, network = side === 'buy' ? o.network || 0 : Math.min(o.network || 0, Math.max(0, gross - fee));
       if (side === 'buy') {
         if (gross + fee + network > S.cash + 1e-6) throw Error('Not enough paper cash.');
-        if ((p?.quantity || 0) * market.price + amount > metrics().equity * S.maxPosition / 100 + 0.001) throw Error('Over your max position size (' + S.maxPosition + '% of equity).');
-        const limit = S.prefs.lossLimit; if (limit > 0 && today().pct <= -limit) throw Error('Daily loss limit reached. Buying opens again tomorrow.');
+        if ((p?.quantity || 0) * market.price + amount > metrics().settled * S.maxPosition / 100 + 0.001) throw Error('Over your max position size (' + S.maxPosition + '% of equity).');
+        if (stopped()) throw Error('Daily loss limit reached. Buying opens again tomorrow.');
       }
       return { fp, quantity, gross, fee, feePct: pct, network, impact, total: side === 'buy' ? gross + fee + network : gross - fee - network, model: deep.model, price: x.price, cap: num(x.cap) ? x.cap / x.price * fp : null, before: x.push || 0, after, moved: walk ? Math.expm1(after - (x.push || 0)) * 100 : 0 };
     }
 
+    // Selling your initials: the smallest share of the position whose sale pays back what you still have in it, with every cost and
+    // your own impact counted. What is left then rides for free. Nothing to offer until the position could cover it.
+    function initials(pool, o = {}) {
+      const p = L.S.positions[pool]; if (!p || p.dead || !fresh(pool)) return null; const owed = (p.bought || p.cost) - (p.sold || 0); if (!(owed > 0)) return null;
+      const back = part => { try { return calc(pool, 'sell', p.quantity * part, { ...o, slip: 100 }).total; } catch { return 0; } }; if (back(1) < owed * 1.02) return null;
+      let lo = 0, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (back(m) >= owed) hi = m; else lo = m; } return hi * 100;
+    }
+
     function execute(pool, side, amount, o = {}) {
       const S = L.S, x = quote(pool), a = calc(pool, side, amount, o), t = now();
-      if (num(o.limit) && (side === 'buy' ? a.fp > o.limit : a.fp < o.limit)) throw Error('Fill price does not meet the limit yet.');
       let pnl = null, closed = false, held = 0, basis = null;
       if (side === 'buy') {
         const p = S.positions[pool] || { pool, mint: x.mint, symbol: x.symbol, quantity: 0, cost: 0, openedAt: t, bought: 0, sold: 0, realized: 0, exits: [] };
@@ -268,9 +312,9 @@ const Ledger = (() => {
       for (const o of [...S.limits]) {
         if (o.pool !== pool || o.status !== 'Working') continue;
         const when = direction(o); if (when === 'lte' ? hi > o.limit : lo < o.limit) continue;
-        const guard = (o.side === 'buy') === (when === 'lte'); // dip buys and profit sells keep their price promise, breakout and stop orders take the market
+        // The target is a trigger. Once the market gets there the order takes the market price, own impact included, as it does on Solana terminals.
         const amount = o.side === 'sell' && o.pct ? (S.positions[pool]?.quantity || 0) * o.pct / 100 : o.amount;
-        try { const a = execute(pool, o.side, amount, { sl: o.sl, tp: o.tp, exits: o.exits, slip: o.slip ?? undefined, network: o.network, limit: guard ? o.limit : undefined, reason: guard ? 'Limit' : o.side === 'buy' ? 'Breakout' : 'Stop order' }); look(); o.status = 'Filled'; o.filledAt = t; delete o.lastError; changed = true; emit('order', { order: o, fill: a }); }
+        try { const a = execute(pool, o.side, amount, { sl: o.sl, tp: o.tp, exits: o.exits, slip: 100, network: o.network, reason: (o.side === 'buy') === (when === 'lte') ? 'Limit' : o.side === 'buy' ? 'Breakout' : 'Stop order' }); look(); o.status = 'Filled'; o.filledAt = t; delete o.lastError; changed = true; emit('order', { order: o, fill: a }); }
         catch (e) { o.lastError = e.message; }
       }
       const p = S.positions[pool];
@@ -282,8 +326,7 @@ const Ledger = (() => {
           const hit = r.type === 'sl' ? (hi / p.entry - 1) * 100 <= -r.at : r.type === 'tp' ? (lo / p.entry - 1) * 100 >= r.at : hi <= r.high * (1 - r.at / 100);
           if (!hit || !S.positions[pool]) continue;
           const why = r.type === 'sl' ? 'Stop loss' : r.type === 'tp' ? 'Take profit' : 'Trailing stop';
-          // Exits must get out, so they are allowed more slippage than a normal order.
-          try { const a = execute(pool, 'sell', p.quantity * r.sell / 100, { reason: why, slip: moving() ? 100 : Math.max(S.slippage, 50) }); look(); r.done = t; delete p.triggerError; mirrorOldFields(p); changed = true; emit('exit', { rule: r, why, fill: a, symbol: p.symbol, pool }); }
+          try { const a = execute(pool, 'sell', p.quantity * r.sell / 100, { reason: why, slip: 100, network: sendFee('sell') }); look(); r.done = t; delete p.triggerError; mirrorOldFields(p); changed = true; emit('exit', { rule: r, why, fill: a, symbol: p.symbol, pool }); }
           catch (e) { p.triggerError = e.message; }
         }
       }
@@ -323,33 +366,36 @@ const Ledger = (() => {
     function snapshot(force) {
       const S = L.S, m = metrics(), t = now(), last = S.equity.at(-1); if (m.stale && !force) return false;
       if (last && t - last[0] < 60000 && !force) return false;
-      if (last && Math.abs(last[1] - m.equity) < 0.005 && t - last[0] < 3600000) return false;
-      S.equity.push([t, +m.equity.toFixed(2)]);
+      if (last && Math.abs(last[1] - m.settled) < 0.005 && t - last[0] < 3600000) return false;
+      S.equity.push([t, +m.settled.toFixed(2)]);
       if (S.equity.length > 1200) { const out = []; for (const e of S.equity) { const age = t - e[0], gap = age > 7 * 864e5 ? 3600000 : age > 864e5 ? 600000 : 60000; if (!out.length || e[0] - out.at(-1)[0] >= gap || age < 60000) out.push(e); } S.equity = out.slice(-1200); }
       return true;
     }
 
-    return Object.assign(L, { fresh, maxBuy, stress, feePct, paper, pushAt, pushes, worth, writeOff, metrics, today, calc, execute, place, cancel, direction, tick, mark, movePool, addCash, setExits, snapshot, midnight });
+    return Object.assign(L, { fresh, maxBuy, stress, feePct, paper, pushAt, pushes, worth, settled, trip, ride, initials, writeOff, metrics, today, calc, execute, place, cancel, direction, tick, mark, movePool, addCash, setExits, snapshot, midnight });
   }
 
   /* ---------- statistics ---------- */
-  // Groups fills into round trips: from the first buy until nothing is left.
+  // Groups fills into round trips: from the first buy until nothing is left. entry and exit are the average price paid and the
+  // average price received per coin, costs included, so exit against entry is exactly the result.
   function trips(trades) {
     const open = new Map(), closed = [];
     for (let i = trades.length - 1; i >= 0; i--) {
       const t = trades[i]; let c = open.get(t.mint);
       if (t.side === 'buy') {
-        if (!c) open.set(t.mint, c = { mint: t.mint, pool: t.pool, symbol: t.symbol, opened: t.time, spent: 0, back: 0, pnl: 0, fees: 0, qty: 0, peak: 0, buys: 0, sells: 0, capIn: 0, ids: [] });
-        c.spent += t.quantity * t.fill + t.fee + (t.network || 0); c.qty += t.quantity; c.peak = Math.max(c.peak, c.qty); c.buys++; c.capIn += (t.cap || 0) * t.quantity;
+        if (!c) open.set(t.mint, c = { mint: t.mint, pool: t.pool, symbol: t.symbol, opened: t.time, spent: 0, back: 0, pnl: 0, fees: 0, qty: 0, peak: 0, buys: 0, sells: 0, capIn: 0, inQty: 0, outQty: 0, entry: null, exit: null, ids: [] });
+        c.spent += t.quantity * t.fill + t.fee + (t.network || 0); c.qty += t.quantity; c.inQty += t.quantity; c.entry = c.spent / c.inQty; c.peak = Math.max(c.peak, c.qty); c.buys++; c.capIn += (t.cap || 0) * t.quantity;
       } else {
         if (!c) continue;
-        c.back += t.quantity * t.fill - t.fee - (t.network || 0); c.pnl += t.pnl || 0; c.qty -= t.quantity; c.sells++; c.capOut = t.cap || null; c.reason = t.reason;
+        c.back += t.quantity * t.fill - t.fee - (t.network || 0); c.pnl += t.pnl || 0; c.qty -= t.quantity; c.sells++; c.outQty += t.quantity; c.exit = c.back / c.outQty; c.firstOut = c.firstOut || t.time; c.capOut = t.cap || null; c.reason = t.reason;
       }
       c.fees += t.fee + (t.network || 0); c.ids.push(t.id); c.last = t.time; c.pool = t.pool; c.note = t.note || c.note; c.tags = [...new Set([...(c.tags || []), ...(t.tags || [])])];
       if (c.qty <= c.peak * 1e-7) { closed.push({ ...c, closed: t.time, roi: c.spent > 0 ? c.pnl / c.spent * 100 : 0, held: t.time - c.opened }); open.delete(t.mint); }
     }
     return { closed: closed.reverse(), open: [...open.values()] };
   }
+  // The newest round trip in one coin, still open or already finished.
+  function lastTrip(trades, mint) { const { open, closed } = trips(trades.filter(t => t.mint === mint)); return open[0] ? { ...open[0], open: true } : closed[0] || null; }
   function stats(closed) {
     const wins = closed.filter(c => c.pnl > 0), losses = closed.filter(c => c.pnl <= 0), sum = l => l.reduce((a, c) => a + c.pnl, 0), won = sum(wins), lost = Math.abs(sum(losses));
     return {
@@ -369,5 +415,5 @@ const Ledger = (() => {
     return cols.join(',') + '\n' + trades.map(t => cols.map(c => cell(c === 'time' ? new Date(t.time).toISOString() : c === 'tags' ? (t.tags || []).join(' ') : t[c])).join(',')).join('\n');
   }
 
-  return { create, initial, defaultPrefs, load, check, exitsOf, trips, stats, byDay, dayKey, csv, okRule, num, clamp, uid, FRESH_MS, CURVE_FEE };
+  return { create, initial, defaultPrefs, speeds, load, check, exitsOf, trips, lastTrip, stats, byDay, dayKey, csv, okRule, num, clamp, uid, FRESH_MS, CURVE_FEE };
 })();

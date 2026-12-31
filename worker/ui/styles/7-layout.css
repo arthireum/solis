@@ -9,7 +9,7 @@
   .rail { --row:65px; --x:15px; --price:68px; --trend:clamp(50px,4.5vw,74px); }
   .compact .rail { --row:50px; }
   #rail-top { padding:14px var(--x) 8px; gap:11px; }
-  .market-head h2,.order-title h2 { font-size:18px; }
+  .market-head h2 { font-size:18px; }
   .market-head .ghost { color:var(--ink-3); width:28px; height:28px; font-size:15px; }
   .market-head .ghost.on,.market-head .ghost:hover { color:var(--accent); }
   .rail-tabs { display:grid; grid-template-columns: 1.55fr 1fr 36px 36px; gap:3px; align-items:center; }
@@ -52,9 +52,7 @@
   .side .block { padding:16px 17px; gap:13px; }
   .side .block:not(:last-child) { margin-bottom:var(--panel-gap); }
   .side .ticket { gap:12px; padding-bottom:13px; }
-  .side .order-title { margin-bottom:2px; }
   .side .block h2 { font-size:17px; }
-  .side .block .order-title h2 { font-size:18px; }
   #dc-list,.lanes,.pf .block-lite,.st-grid section,#ac .scroll,.rs-box,.wt-card { border-radius:var(--radius); background:var(--surface); border:1px solid var(--line); }
   #dc-list { overflow:auto; }
   #dc-list .tbl th,#ac .tbl th { background:var(--surface); padding-block:12px; }
@@ -175,4 +173,6 @@
 .rrow:hover .pic,.lcard:hover .pic { transform:scale(1.07); }
 .pic { transition:transform .18s; }
 .quiet-motion *,.quiet-motion *::before,.quiet-motion *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
-
+/* Pop-ups stay above the coin list and off the positions next to it */
+@media (min-width:1180px) { :root:not(.no-rail) body[data-view=trade] .toasts { width:clamp(263px,21.7vw,348px); } }
+@media (min-width:821px) { .slip-go { flex-direction:column-reverse; align-items:flex-end; gap:0; } }

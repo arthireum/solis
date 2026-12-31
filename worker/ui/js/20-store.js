@@ -37,7 +37,7 @@ const sol = { price: null, change: null, at: 0 };
 const now = { view: null, pool: null };  // what is on screen
 const lists = {};             // name -> { data, at, source, error, busy }
 
-const engine = Ledger.create({ quote: p => Q.get(p), emit: (type, x) => onEngine(type, x) });
+const engine = Ledger.create({ quote: p => Q.get(p), emit: (type, x) => onEngine(type, x), sendFee: side => networkCost(side) });
 const prefs = () => engine.S.prefs;
 
 /* ---------- saving ---------- */
@@ -76,6 +76,8 @@ function redraw(...names) {
   if (!names.length) names = regions.map(r => r.name); for (const n of names) dirty.add(n);
   if (!queued) { queued = true; requestAnimationFrame(drawNow); }
 }
+// What shows the coin's price or your result. It is always drawn together, so two numbers on one screen never disagree.
+const priced = () => ['top', 'ribbon', 'rail', 'head', 'hold', 'tradebar', 'instant', 'ticket', ...(ui.dock === 'positions' ? ['dock'] : [])];
 function drawNow() {
   queued = false; const todo = dirty; dirty = new Set();
   for (const r of regions) if (todo.has(r.name) && (!r.views || r.views.includes(now.view))) { try { r.draw(); } catch (e) { console.error('Could not draw ' + r.name, e); } }
@@ -166,6 +168,10 @@ function ingest(x, at = x?.at) {
 const live = x => { const q = Q.get(x.pool); return q && q.at >= (x.at || 0) ? { ...x, ...q, facts: q.facts || x.facts } : x; };
 const current = () => now.pool ? Q.get(now.pool) || null : null;
 const factsOf = x => facts.get(x.mint) || (brief.has(x.mint) ? { jup: brief.get(x.mint) } : x.facts ? { jup: x.facts } : {});
+const creatorOf = x => x?.mint && factsOf(x).jup?.creator || null; // the wallet that launched the coin, when Jupiter reports it
+// Wallets that go by a name on this coin: its creator, and the ones you watch.
+const DEV = 'DEV';
+function namesFor(x, { dev = true, watched = true } = {}) { const by = new Map(watched ? engine.S.wallets.map(w => [w.address, (w.label || w.address.slice(0, 4)).slice(0, 12)]) : []), creator = dev && creatorOf(x); if (creator) by.set(creator, DEV); return by; }
 
 async function refreshQuotes(ids, force = false, route = 'quotes') {
   const want = [...new Map(ids.filter(i => Market.isAddr(i.pool)).map(i => [i.pool, i])).values()].slice(0, 120); if (!want.length) return;

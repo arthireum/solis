@@ -1,5 +1,54 @@
 # Changelog
 
+## 4.3.0 (December 31, 2026)
+
+### Your trade on the chart
+
+- **Average entry and average exit lines,** each with your profit or loss on the label. They are bright from your first buy to your last sell and faint before and after. The area between your entry and the price is green while you are up and red while you are down.
+- **Take profit, stop loss, trailing stop, limit order and alert lines** have labels too. Drag a label to move it. Press its × to remove it, and **Undo** if that was a mistake. Labels step aside instead of covering each other.
+- **All-time high** line, and a **timer** under the price that counts down to the next candle.
+- **DEV** marks for trades by the wallet that launched the coin, and marks for wallets you watch.
+- A **Display** menu turns every mark, line and indicator on or off.
+- Replay shows your average entry and exit for the practice trades you make there.
+
+### Your money
+
+- **Bought, Sold, Holding and PnL** sit right under the instant buttons on a computer and right above them on a phone.
+- The position card shows average entry, average exit, the price now, what you hold, what you would get if you sold everything and how long you have been in. Take profit and stop loss are one tap each. After you sell everything it stays as **Your last trade**.
+- **Sell initials** sells just enough to get back what you put in. The key is `Z` while instant trade floats over the chart.
+- Portfolio tables show average entry, average exit, bought, sold and how long each trade was held.
+
+### Orders work like the real thing
+
+- **P1, P2 and P3** each hold slippage, priority fee and bribe, apart for buys and sells. They start at 20% and 40% slippage, 0.001 SOL priority and 0.01 SOL bribe.
+- The trading fee now starts at 1%, which is normal for trading apps. Portfolios that still had the old 0.3% move to 1%. A fee you chose yourself is kept.
+- Slippage is how far the price may run away while the order travels. Your own price impact is shown before you trade and never blocks an order.
+- Limit orders wait for your target and then trade at the market price. Take profits and stops pay the priority fee and bribe as well.
+- The trade list can show only buys, sells, large trades, the creator's trades or your own.
+
+### Easier to follow
+
+- **How to read the trading screen** explains every line, mark and number in plain words. Open it from **Guide** in the bar at the bottom, from **More** on a phone, or in Preferences.
+
+### Fixed
+
+- Profit follows the price on the screen everywhere. The header, coin list, chart label, position card and portfolio could each show a slightly different number for up to a second. They now change together.
+- The amount for selling everything used the fees of the buy side.
+- Starting a replay on a phone left the Display sheet open on top of the buttons.
+- An alert set from the chart used the coin price even when the chart was showing market cap.
+- Closing the order settings on a phone goes back to the order you were typing.
+- The floating instant trade panel opens beside your position instead of on top of it.
+- The daily average line (VWAP) starts again at the daily reset without drawing a jump.
+- The row with the candle sizes was half hidden behind the buttons on small phones.
+- Your best trade was shown in green even when it had lost money.
+- The crosshair could stay behind on the chart after dragging a line with a finger.
+- On a computer, messages about your trades no longer cover the chart.
+
+### How it was tested
+
+- 87 automated checks, 8 of them new.
+- Browser runs at ten screen sizes in the three themes and both color sets, dragging and removing every kind of line, replay, keyboard trading, and 400 comparisons of the price and profit numbers shown around the page. Live mode ran against stand-in providers. The real providers were not reachable from the build machine.
+
 ## 4.2.0 (December 30, 2026)
 
 ### MemeLab is now Solis
