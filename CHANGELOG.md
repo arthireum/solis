@@ -1,5 +1,30 @@
 # Changelog
 
+## 4.5.0 (December 31, 2026)
+
+### The demo market is busy now
+
+- The busiest coins trade 300 to 1,000 times a minute instead of under 100, and their charts move faster, up and down. The whole market makes about 21,000 trades a minute. It was 6,000.
+- Which coins are hot changes over time. Crowds arrive, pile in, take profit and leave. Whales, launches and panics each look different on the chart.
+- Trending mixes coins that have been around with coins that just launched.
+- A **flame** in the lists shows how many trades a minute a coin gets when everyone is in it. It works with live coins too.
+- Prices in the demo's lists update every second or two instead of every 9 seconds, and new launches show up within 8 seconds instead of 20 to 30. Point at the coin list or the trades and they hold still, so nothing jumps away under your mouse.
+- A phone works about as hard as before, because what nobody can see is no longer drawn.
+
+### Admin panel
+
+- Pump the coin on screen by 50%, 2x, 5x or 10x, or dump it by 25, 50, 80 or 95%. Each button shows where the price ends up. You can also type an exact market cap or tap the spot on the chart.
+- Choose how fast it goes, and what happens next: the price stays there and the market trades on, it drifts back, or it snaps back like a pump and dump.
+- Send in a **whale** that buys or sells at once, or change the **crowd** from quiet to wild.
+- A purple line shows where the price is heading. Afterwards the panel says how many people traded, for how much, and what it did to your own profit.
+- **Back to normal** undoes everything. Candles that were already on the chart never change.
+- It is the **Admin** button above the chart, or `U` on a keyboard. It works in the demo market only. Real coins follow their real price.
+
+### Fixed
+
+- After refreshing the page on a coin, the demo chart often stood still and only caught up every few seconds. It now follows every trade from the start.
+- Refreshing the offline demo on a coin squeezed hundreds of hair-thin candles into the chart. It now opens at the normal zoom.
+
 ## 4.4.0
 
 ### Coin artwork and display settings

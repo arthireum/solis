@@ -88,7 +88,7 @@ function redraw(...names) {
   if (!queued) { queued = true; requestAnimationFrame(drawNow); }
 }
 // What shows the coin's price or your result. It is always drawn together, so two numbers on one screen never disagree.
-const priced = () => ['top', 'ribbon', 'rail', 'head', 'hold', 'tradebar', 'instant', 'ticket', ...(ui.dock === 'positions' ? ['dock'] : [])];
+const priced = () => ['top', 'ribbon', 'rail', 'head', 'hold', 'tradebar', 'instant', 'admin', 'runbar', 'ticket', ...(ui.dock === 'positions' ? ['dock'] : []), ...(sheet?.name === 'admin' ? ['sheet'] : [])];
 function drawNow() {
   queued = false; const todo = dirty; dirty = new Set();
   for (const r of regions) if (todo.has(r.name) && (!r.views || r.views.includes(now.view))) { try { r.draw(); } catch (e) { console.error('Could not draw ' + r.name, e); } }
@@ -181,7 +181,7 @@ const current = () => now.pool ? Q.get(now.pool) || null : null;
 const factsOf = x => facts.get(x.mint) || (brief.has(x.mint) ? { jup: brief.get(x.mint) } : x.facts ? { jup: x.facts } : {});
 const creatorOf = x => x?.mint && factsOf(x).jup?.creator || null; // the wallet that launched the coin, when Jupiter reports it
 // Wallets that go by a name on this coin: its creator, and the ones you watch.
-const DEV = 'DEV';
+const DEV = 'DEV', ADMIN = 'ADMIN';
 function namesFor(x, { dev = true, watched = true } = {}) { const by = new Map(watched ? engine.S.wallets.map(w => [w.address, (w.label || w.address.slice(0, 4)).slice(0, 12)]) : []), creator = dev && creatorOf(x); if (creator) by.set(creator, DEV); return by; }
 
 async function refreshQuotes(ids, force = false, route = 'quotes') {
@@ -199,6 +199,12 @@ function onMoved(from, x) {
   const held = !!engine.S.positions[from], moved = leader && engine.movePool(from, x);
   if (moved) { save(); addLog('move', x.symbol + ' moved to ' + venue(x), x); if (held) toast(ticker(x) + ' moved to ' + venue(x), { detail: 'Your position and orders moved with it.', icon: 'grad', go: x.pool }); }
   if (now.pool === from) { if (!held) toast(ticker(x) + ' now trades on ' + venue(x), { icon: 'grad' }); openCoin(x, true); }
+}
+// The demo market is right here on the page, so its coins can be read every second without asking a server.
+function readDemo(ids) {
+  const S = window.SolisPractice; if (!S) return; let changed = false, mine = false;
+  for (const pool of new Set(ids.map(i => i.pool))) { const x = S.quote(pool); if (!x) continue; ingest(x, x.at); if (engine.S.positions[pool]) mine = true; if (leader) changed = engine.tick(pool) || changed; }
+  if (changed || mine) save(); redraw();
 }
 const idOf = x => ({ pool: x.pool, mint: x.mint });
 const mustWatch = () => [...Object.values(engine.S.positions), ...engine.S.limits.filter(o => o.status === 'Working'), ...engine.S.alerts.filter(a => !a.hit)].map(idOf);

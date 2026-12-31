@@ -48,6 +48,7 @@ const Chart = (() => {
     chart = LC.createChart(box, { autoSize: true, layout: { attributionLogo: true }, rightPriceScale: { borderVisible: false, entireTextOnly: true, scaleMargins: { top: .13, bottom: .25 } }, timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 5, minBarSpacing: 1.2 }, crosshair: { mode: 0 }, localization: { priceFormatter: label, tickmarksPriceFormatter: ticks }, kineticScroll: { touch: true, mouse: false } });
     vol = chart.addSeries(LC.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }); chart.priceScale('vol').applyOptions({ scaleMargins: { top: .82, bottom: 0 } });
     chart.subscribeCrosshairMove(e => { legend(e); hover(e); }); chart.subscribeClick(tapped); chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 25) older(); });
+    chart.timeScale().subscribeSizeChange(w => { if (unfit && w > 0) draw(true); });
     look(); wireDrag(box); return true;
   }
   function build() {
@@ -136,13 +137,16 @@ const Chart = (() => {
   // Candles you traded in stand out, because your own volume is part of them.
   const volume = b => !b[5] ? { time: local(b[0]) } : ({ time: local(b[0]), value: b[5], color: hue(b[4] >= b[1] ? '--up' : '--down') + (b[7] ? 'e6' : '80') });
 
-  let drawnK = 0;
+  // A page opened straight on a coin can draw before the chart is on screen. The zoom has to wait until there is a width to fill, or
+  // hundreds of hair-thin candles would be squeezed in.
+  let drawnK = 0, unfit = false;
   function draw(fit) {
     if (!chart || !shown.pool) return; build(); const k = drawnK = K(), c = conf(), was = tip; view = R.on ? bars.slice(0, R.i + 1) : bend(compose());
     const last = view.at(-1)?.[4] * k || 1; main.applyOptions({ priceFormat: { type: 'custom', formatter: label, minMove: 10 ** (Math.floor(Math.log10(last)) - (inCap() ? 3 : 5)) } });
     main.setData(view.map(b => point(b, k))); vol.setData(c.volume ? view.map(volume) : []);
     chart.priceScale('right').applyOptions({ mode: c.log ? 1 : 0 }); indicators(k); orderLines(); marks(); note(); legend();
-    if (fit && view.length) { const wide = $('chart').clientWidth - 64, most = phone.matches ? clamp(Math.floor(wide / 8.4), 28, 60) : clamp(Math.floor(wide / 8), 55, 140), n = clamp(view.length + 1, phone.matches ? 26 : 50, most); chart.timeScale().setVisibleLogicalRange({ from: view.length - n, to: view.length + room() }); chart.priceScale('right').applyOptions({ autoScale: true }); }
+    if (fit) unfit = !($('chart').clientWidth > 0);
+    if (fit && !unfit && view.length) { const wide = $('chart').clientWidth - 64, most = phone.matches ? clamp(Math.floor(wide / 8.4), 28, 60) : clamp(Math.floor(wide / 8), 55, 140), n = clamp(view.length + 1, phone.matches ? 26 : 50, most); chart.timeScale().setVisibleLogicalRange({ from: view.length - n, to: view.length + room() }); chart.priceScale('right').applyOptions({ autoScale: true }); }
     tip = !fit && was && was.t === view.at(-1)?.[0] ? was : null; if (tip) glide(); // keep moving from where the candle was, so a fill is seen to push it
   }
   // The newest prices, without rebuilding the chart.
@@ -232,7 +236,7 @@ const Chart = (() => {
           const spot = place(x - w / 2) || place(x - w + gap * .5) || (who && place(x - gap * .5)); if (!spot) continue; const [left, cy] = spot, up = m.side === 'buy', tx = left + 7.5 + lead;
           if (Math.abs(cy - y) > 20) { g.strokeStyle = hue('--line-2'); g.lineWidth = 1; g.beginPath(); g.moveTo(x, cy - dir * 8); g.lineTo(x, y + dir * (used > 6 ? used : 3)); g.stroke(); }
           g.globalAlpha = who ? 1 : .84; g.fillStyle = who ? hue('--raise') : paper; g.beginPath(); g.roundRect(left, cy - 8, w, 16, 5); g.fill(); g.globalAlpha = 1; g.fillStyle = hue(up ? '--up' : '--down'); g.beginPath(); g.moveTo(tx - 3.5, cy + (up ? 2.5 : -2.5)); g.lineTo(tx + 3.5, cy + (up ? 2.5 : -2.5)); g.lineTo(tx, cy + (up ? -3 : 3)); g.fill();
-          g.textAlign = 'left'; if (who) { g.font = `700 10.5px ${FONT}`; g.fillStyle = hue(who === DEV ? '--amber' : '--blue'); g.fillText(who, left + 5, cy + .5); g.font = `650 10.5px ${FONT}`; } g.fillStyle = hue('--ink-2'); g.fillText(words, tx + 6.5, cy + .5); g.textAlign = 'center'; stack.set(key, used + 16); placed.push([left, cy - 8, left + w, cy + 8]); this.spots.push({ x: left + w / 2, y: cy, r: 16, m });
+          g.textAlign = 'left'; if (who) { g.font = `700 10.5px ${FONT}`; g.fillStyle = hue(who === DEV ? '--amber' : who === ADMIN ? '--violet' : '--blue'); g.fillText(who, left + 5, cy + .5); g.font = `650 10.5px ${FONT}`; } g.fillStyle = hue('--ink-2'); g.fillText(words, tx + 6.5, cy + .5); g.textAlign = 'center'; stack.set(key, used + 16); placed.push([left, cy - 8, left + w, cy + 8]); this.spots.push({ x: left + w / 2, y: cy, r: 16, m });
         }
       }
       if (more) requestAnimationFrame(repaint);
@@ -244,6 +248,7 @@ const Chart = (() => {
     for (const t of [...list].reverse()) put(t, { own: true, usd: t.usd || t.quantity * t.fill || 100 });
     if (!R.on && x?.pool === shown.pool) {
       const names = people(x, first), told = new Set(names.map(w => w.at + w.side)); for (const w of names) put({ time: w.at, side: w.side, price: w.price }, { own: false, who: w.who, usd: w.usd });
+      if (conf().whales && sim() && !display.april) for (const w of window.SolisPractice.sent(shown.pool, first)) { told.add(w.at + w.side); put({ time: w.at, side: w.side, price: w.price }, { own: false, who: ADMIN, usd: w.usd }); }
       if (conf().whales) for (const w of whales(x, Math.max(first, bars.length && state === 'live' ? (bars.at(-1)[0] + size()) * 1000 : first))) if (!told.has(w.t + w.side)) put({ time: w.t, side: w.side, price: w.p }, { own: false, usd: w.v });
     }
     dots.set([...by.values()]);
@@ -260,14 +265,15 @@ const Chart = (() => {
   const said = p => num(supply()) && prefs().unit === 'cap' ? money(p * supply()) + ' MC' : priceText(p); // a price in the words the page is using right now
   // What a mark has to say when you point at it or tap it.
   function told(m) {
-    const t = m.list[0], when = clockText(t.time), buy = m.side === 'buy'; if (!m.own) return [(m.who === DEV ? 'The creator ' + (buy ? 'bought ' : 'sold ') : m.who ? m.who + (buy ? ' bought ' : ' sold ') : buy ? 'Large buy, ' : 'Large sale, ') + usd(m.usd) + (m.n > 1 ? ' in ' + m.n + ' trades' : ''), when + ' at ' + said(t.price)];
+    const t = m.list[0], when = clockText(t.time), buy = m.side === 'buy'; if (!m.own) return [(m.who === DEV ? 'The creator ' + (buy ? 'bought ' : 'sold ') : m.who === ADMIN ? 'Your whale ' + (buy ? 'bought ' : 'sold ') : m.who ? m.who + (buy ? ' bought ' : ' sold ') : buy ? 'Large buy, ' : 'Large sale, ') + usd(m.usd) + (m.n > 1 ? ' in ' + m.n + ' trades' : ''), when + ' at ' + said(t.price)];
     if (R.on) return [(buy ? 'Bought ' : 'Sold ') + usd(m.usd)];
     const q = m.list.reduce((a, t) => a + t.quantity, 0), fill = m.list.reduce((a, t) => a + t.quantity * t.fill, 0) / q, pnl = m.list.reduce((a, t) => a + (t.pnl || 0), 0), moved = (m.list.reduce((a, t) => a * (1 + (t.moved || 0) / 100), 1) - 1) * 100, x = onScreen();
     return [(buy ? 'You bought ' : 'You sold ') + usd(m.usd) + (m.n > 1 ? ' in ' + m.n + ' trades' : ''), when + ' at ' + said(fill), Math.abs(moved) >= .05 && 'Moved the price ' + pct(moved), !buy ? 'Profit ' + gain(pnl) : x?.price && 'Since then ' + pct((x.price / fill - 1) * 100)].filter(Boolean);
   }
   const markAt = (p, pad = 0) => dots.spots.map(s => ({ s, d: Math.hypot(s.x - p.x, s.y - p.y) })).filter(h => h.d < h.s.r + pad).sort((a, b) => a.d - b.d)[0]?.s;
+  let picked = null; // set while the admin panel waits for a spot on the chart
   function tapped(e) {
-    if (!e.point) return; const p = e.point, box = $('chart').getBoundingClientRect(), beside = { x: box.left + p.x + 14, y: box.top + p.y }, cross = !R.on && crossAt(p); if (cross) return takeOff(cross.spec);
+    if (!e.point) return; if (picked) { const f = picked, v = main.coordinateToPrice(e.point.y); picked = null; return f(num(v) && v > 0 ? fromAxis(v) : null); } const p = e.point, box = $('chart').getBoundingClientRect(), beside = { x: box.left + p.x + 14, y: box.top + p.y }, cross = !R.on && crossAt(p); if (cross) return takeOff(cross.spec);
     const l = labelAt(p, 2); if (l?.spec.tell) { buzz(6); return openMenu(l.spec.tell().filter(Boolean), beside); } const s = markAt(p, 4); if (s && !R.on) { buzz(6); openMenu(told(s.m).map(head => ({ head })), beside); }
   }
   // With a mouse, pointing at a mark is enough.
@@ -315,6 +321,7 @@ const Chart = (() => {
     }
     if (c.lines) for (const a of S.alerts) if (a.pool === now.pool && !a.hit) { const s = supply(), price = a.metric === 'cap' ? a.value / s : a.value; if (num(price)) out.push({ id: 'a' + a.id, price, color: '--ink-3', ink: '--bg', name: 'Alert', near: .25, dots: true, set: q => { a.value = a.metric === 'cap' ? q * s : q; const x = current(); if (x?.price) a.when = q <= x.price ? 'lte' : 'gte'; return 'Alert moved to ' + said(q); }, cut: () => { const at = S.alerts.indexOf(a); S.alerts.splice(at, 1); return { text: 'Alert removed', undo: () => S.alerts.splice(at, 0, a) }; }, tell: () => [{ head: 'Alert at ' + said(price) }, { head: 'You hear about it when the price gets here. Drag it to move it.' }] }); }
     if (!DEMO && real?.price && Math.abs(engine.pushAt(now.pool)) >= .01) out.push({ id: 'real', price: real.price, color: '--ink-3', ink: '--bg', name: small ? 'Real' : 'Real price', dots: true, near: .9, tell: () => [{ head: 'The real market is at ' + said(real.price) }, { head: modeText('The rest of the move is your own paper trade. It fades as real trades come in.', 'Your price impact fades as other trades come in.') }] }); // so your own spike is never mistaken for the market
+    const aim = Admin.goal(); if (aim) out.push({ id: 'goal', price: aim.price, color: '--violet', ink: '--bg', name: aim.name, value: said(aim.price).replace(' MC', ''), dots: true, near: .9, pin: true, tell: () => [{ head: 'The admin panel is taking the price to ' + said(aim.price) }] });
     const top = c.peak && seen && peakOf(real); if (top > seen * 1.01) out.push({ id: 'peak', price: top, color: '--ink-3', ink: '--bg', name: 'ATH', value: pct((seen / top - 1) * 100, 0), dots: true, quiet: true, tell: () => [{ head: 'All-time high ' + said(top) }, { head: 'The highest this coin has traded. The price is ' + pct((seen / top - 1) * 100, 0) + ' from it now.' }] });
     return out;
   }
@@ -325,7 +332,7 @@ const Chart = (() => {
   // Where everything goes this frame. A label sits at the left edge, on its own line. If another one is in the way it steps just
   // over or under it, in the order of the lines, and a short stroke leads to its line. Failing that it moves right, then further off.
   function plan(g, area) {
-    const tall = phone.matches ? 20 : 19, last = area.width * (phone.matches ? .8 : .6), hit = (a, b, c, d) => board.taken.find(p => a < p[2] && c > p[0] && b < p[3] && d > p[1]); board.taken = [board.words, [0, area.height - 32, 48, area.height]];
+    const tall = phone.matches ? 20 : 19, last = area.width * (phone.matches ? .8 : .6), hit = (a, b, c, d) => board.taken.find(p => a < p[2] && c > p[0] && b < p[3] && d > p[1]); board.taken = [board.words, [0, area.height - 32, 48, area.height], ...(Admin.covers ? [Admin.covers] : [])];
     for (const l of order) {
       const s = l.spec, moving = drag?.spec.id === s.id && drag.at, y = main.priceToCoordinate(toAxis(moving || s.price)); l.y = y; l.box = l.cross = null; if (!num(y)) continue; l.off = y < 0 ? -1 : y > area.height ? 1 : 0; if (l.off && !s.pin) continue;
       l.name = moving && s.moved ? s.moved(moving) : s.name; l.value = moving && s.moved ? '' : (l.off ? (l.off < 0 ? '↑ ' : '↓ ') : '') + (s.value || ''); g.font = `700 10.5px ${FONT}`; l.w1 = g.measureText(l.name).width + 12; g.font = `650 10.5px ${FONT}`; l.w2 = l.value.trim() ? g.measureText(l.value).width + 12 : 0; l.w3 = s.cut && !R.on ? (phone.matches ? 22 : 18) : 0;
@@ -457,6 +464,6 @@ const Chart = (() => {
   function touch(t) { if (shown.pool !== now.pool || R.on || now.view !== 'trade' || !chart || !view.length) return; if (!tip) { const b = view.at(-1); tip = { t: b[0], c: b[4], h: b[2], l: b[3] }; } draw(); reveal(); if (t?.pool === shown.pool) pop(t); }
   // New trades turned up. If they belong to candles already on screen, those are rebuilt.
   function heard(late) { if (R.on || shown.pool !== now.pool || !chart) return; if (state === 'live' && bars.length) bars = outline(); if (late || state === 'live') draw(); else live(); }
-  return { load, live, tick: () => { if (chart && timeLeft()) repaint(); }, look, wake, draw, retry, heard, touch, marks: () => { marks(); orderLines(); }, lines: orderLines, refit: () => draw(true), fitted: () => { chart?.applyOptions(reach()); requestAnimationFrame(() => draw(true)); }, get state() { return state; }, get replaying() { return R.on; }, stopReplay, get at() { return at; }, get source() { return DEMO ? modeText(source, 'Solis candles') : source; }, get view() { return view; } };
+  return { load, live, pick: f => { picked = f; }, tick: () => { if (chart && timeLeft()) repaint(); }, look, wake, draw, retry, heard, touch, marks: () => { marks(); orderLines(); }, lines: orderLines, refit: () => draw(true), fitted: () => { chart?.applyOptions(reach()); requestAnimationFrame(() => draw(true)); }, get state() { return state; }, get replaying() { return R.on; }, stopReplay, get at() { return at; }, get source() { return DEMO ? modeText(source, 'Solis candles') : source; }, get view() { return view; } };
 })();
 const chartLive = () => Chart.live();

@@ -29,7 +29,7 @@ const Ledger = (() => {
     pay: 'usd', quickBuy: 100, quickSol: 1, buys: [50, 100, 250, 500], buysSol: [0.5, 1, 2, 5], sells: [25, 50, 75, 100],
     preset: 0, presets: [{ slip: 5, net: 0.0005 }, { slip: 12, net: 0.002 }, { slip: 25, net: 0.01 }],
     exits: { on: false, rules: [{ type: 'sl', at: 20, sell: 100 }, { type: 'tp', at: 50, sell: 50 }, { type: 'tp', at: 100, sell: 100 }] },
-    realFill: true, delay: '0', reducedMotion: false, tapFX: true, lossLimit: 0, sound: true, volume: 0.5, haptics: true, notify: false, hotkeys: true, instant: false, instantAt: null,
+    realFill: true, delay: '0', reducedMotion: false, tapFX: true, lossLimit: 0, sound: true, volume: 0.5, haptics: true, notify: false, hotkeys: true, instant: false, instantAt: null, admin: { ms: 45000, then: 'hold' }, adminAt: null,
     direct: true, stream: true, hideAmounts: false, seenIntro: false, ownImpact: true, seenImpact: false
   });
   const initial = (cash = 10000) => ({

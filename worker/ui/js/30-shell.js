@@ -58,6 +58,7 @@ function drawTabs() {
 act.more = () => openSheet('more', () => sheetFrame('More', html`<div class="list-menu">
   ${!phone.matches && window.innerWidth <= 935 ? html`<a href="#trenches" data-a="leave">${icon('rocket')}<b>Trenches</b><small>Follow new launches and migrations</small></a>` : ''}
   <a href="#activity" data-a="leave">${icon('receipt')}<b>Activity</b><small>Orders, trades and alerts</small></a>
+  <button data-a="admin">${icon('rocket')}<b>Admin panel</b><small>Pump or dump a chart and see what happens</small></button>
   <button data-a="guide">${icon('info')}<b>How to read the trading screen</b><small>Lines, marks and numbers in plain words</small></button>
   <a href="#trackers" data-a="leave">${icon('binoculars')}<b>Public activity</b><small>Read-only address lookup</small></a>
   <a href="#research" data-a="leave">${icon('sparkle')}<b>Research</b><small>Hand a coin to Grok or Claude</small></a>
@@ -142,12 +143,14 @@ function onEngine(type, e) {
   if (type === 'alert') { const a = e.alert, say = a.symbol + (a.when === 'lte' ? ' fell to ' : ' reached ') + (a.metric === 'cap' ? money(a.value) + ' market cap' : priceText(a.value)); addLog('alert', say, a); const message = logText({ ...a, text: say }); toast(message, { icon: 'bell-on', go: a.pool, ms: 12000 }); chime.alert(); buzz([30, 60, 30]); notice('Price alert', message, a.pool); }
   if (type === 'expired') { addLog('expired', 'Order expired: ' + e.order.symbol, e.order); toast('Order expired: ' + ticker(e.order), { kind: 'warn' }); }
 }
-// Mark a change to the observed market price separately from the simulated fill.
+// Mark a change to the observed market price separately from the simulated fill. A busy coin changes price several times a second, so there
+// is a pause between two flashes. Without it the number would strobe, and a phone would restyle the page on every frame.
+let pulsed = 0;
 function quotePulse(up) {
-  if (document.hidden || prefs().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t = performance.now(); if (t - pulsed < 1700 || document.hidden || prefs().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const el = $('tk-head').querySelector('.tk-big,.reading');
-  if (!el?.animate || el.getAnimations().length) return; // one flash at a time, or a busy coin would strobe
-  el.animate([{ color: css(up ? '--up' : '--down') }, { color: css('--ink') }], { duration: 780, easing: 'ease-in' });
+  if (!el?.animate) return; pulsed = t;
+  el.animate([{ color: css(up ? '--up' : '--down') }, { color: css('--ink') }], { duration: 620, easing: 'ease-in' });
 }
 // Your own fill moves the chart at once, and the big number flashes with it.
 const fillShown = t => { Chart.touch(t); if (now.pool !== t.pool || Math.abs(t.moved || 0) < .5) return; const el = $('tk-head'); el.classList.remove('jolt', 'buy', 'sell'); void el.offsetWidth; el.classList.add('jolt', t.side); };

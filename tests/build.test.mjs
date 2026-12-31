@@ -61,11 +61,21 @@ test('The practice market works with networking disabled and has a separate bala
   assert.equal(res.status, 200);
   const feed = await res.json();
   assert.ok(feed.data.length >= 16);
-  const pool = feed.data[0].pool;
+  const pool = feed.data.find(x => x.created < Date.now() - 5 * 3600000).pool; // the busiest coin may be minutes old
   assert.ok(scope.SolisPractice.mini(pool).length > 1);
   const bars = await scope.SolisPractice.request('/api/chart?pool=' + pool + '&frame=5m');
   assert.ok((await bars.json()).data.length > 20);
   assert.equal(globalThis.fetch, original);
   assert.match(js, /KEY = DEMO \? 'memelab-practice-v3' : 'memelab-v1'/);
   assert.ok(!entries.has('memelab-v1'));
+});
+test('a pumped chart is still pumped after a reload, and in another tab', async () => {
+  const { practiceSource } = await import('../scripts/assemble.mjs'), entries = new Map(), source = practiceSource();
+  const storage = {getItem: k => entries.get(k), setItem: (k, v) => entries.set(k, String(v))}, noNetwork = () => { throw Error('Unexpected outbound request'); };
+  const open = () => { const heard = [], scope = {addEventListener: (type, run) => type === 'storage' && heard.push(run)}; new Function('window', 'localStorage', 'fetch', source)(scope, storage, noNetwork); return {market: scope.SolisPractice, hear: key => heard.forEach(run => run({key}))}; };
+  const first = open(), other = open(), feed = await (await first.market.request('/api/discover?mode=trending&window=1h')).json(), {pool} = feed.data.find(x => x.created < Date.now() - 5 * 3600000);
+  assert.equal(first.market.status(pool), null); assert.ok(first.market.send(pool, {type: 'run', x: 3, ms: 45000, then: 'hold'})); assert.equal(first.market.status(pool).runs.length, 1);
+  assert.equal(other.market.status(pool), null); other.hear('something-else'); assert.equal(other.market.status(pool), null); other.hear('solis-practice-runs'); assert.equal(other.market.status(pool).runs.length, 1);
+  assert.equal(open().market.status(pool).runs.length, 1); assert.ok(first.market.send(pool, {type: 'reset'}));
+  entries.set('solis-practice-runs', '{broken'); assert.doesNotThrow(open); assert.equal(open().market.status(pool), null);
 });

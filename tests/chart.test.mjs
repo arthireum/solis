@@ -45,28 +45,101 @@ test('no outside chart is embedded, so your own trades can always be drawn', () 
 /* ---------- the simulated market ---------- */
 const now0 = Date.UTC(2026, 11, 29, 15), market = () => { let t = now0; const m = createMockMarket({ now: () => t, epoch: now0, pictures: false }); return { m, to: ms => { t = ms; }, ask: async u => (await m.fetch(u)).json() }; };
 const coins = async ({ ask }) => (await ask('https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?duration=1h')).data.map(p => p.attributes.address);
+const every = (m, c, from, to) => m.trades(c, from, to, 1e6), minutes = n => n * 60000, middle = l => [...l].sort((a, b) => a - b)[l.length >> 1];
 test('simulated prices move only because somebody traded, by the amount that trade implies', async () => {
   const s = market(), pools = (await coins(s)).slice(0, 8); assert.equal(pools.length, 8);
   for (const pool of pools) {
-    const c = s.m.byPool(pool), list = s.m.since(c, now0 - 5 * 60000); assert.ok(list.length > 40, c.symbol + ' has only ' + list.length + ' trades in 5 minutes');
+    const c = s.m.byPool(pool), list = every(s.m, c, now0 - minutes(5), now0); assert.ok(list.length > 100, c.symbol + ' has only ' + list.length + ' trades in 5 minutes');
     for (let i = 1; i < list.length; i++) assert.equal(list[i].side, list[i].price >= list[i - 1].price ? 'buy' : 'sell', 'a buy lifts the price and a sale lowers it');
-    // x*y=k: a trade worth a share s of one side of the pool moves the price by (1 + s) squared.
-    for (let i = 1; i < list.length; i++) { const side = list[i - 1].price * 1e9 * c.share / 2; near(2 * Math.log(1 + (list[i].side === 'buy' ? 1 : -1) * list[i].usd / side), Math.log(list[i].price / list[i - 1].price), 2e-3); }
+    // x*y=k: dollars per step of the root price never change, however large the trade. That number is the depth of the pool.
+    const depth = list.slice(1).map((x, i) => x.usd / Math.abs(Math.sqrt(x.price) - Math.sqrt(list[i].price))), usual = middle(depth); assert.ok(depth.filter(d => Math.abs(d / usual - 1) > 2e-3).length <= depth.length * .02, c.symbol + ' does not trade like a pool');
   }
 });
 test('busy coins never go flat, and large orders bend the candles', async () => {
   const s = market(); let big = 0;
-  for (const pool of (await coins(s)).slice(0, 10)) {
-    const c = s.m.byPool(pool), bars = s.m.candles(c, 60000, 120).sort((a, b) => a[0] - b[0]).slice(0, -1); assert.ok(bars.length >= 60); // the newest minute has only just opened
+  for (const c of s.m.established().slice(0, 12)) {
+    const bars = s.m.candles(c, 60000, 120).sort((a, b) => a[0] - b[0]).slice(0, -1); assert.ok(bars.length >= 60); // the newest minute has only just opened
     const flat = bars.filter(b => b[2] / b[3] < 1.0005).length, turns = bars.slice(1).filter((b, i) => (b[4] >= b[1]) !== (bars[i][4] >= bars[i][1])).length;
     assert.ok(flat < bars.length * .03, c.symbol + ' has ' + flat + ' flat minutes'); assert.ok(turns > bars.length * .25, c.symbol + ' runs one way for too long'); assert.ok(bars.every(b => b[5] > 0), 'every minute has volume');
-    big += s.m.since(c, now0 - 30 * 60000).filter(t => t.usd > t.price * 1e9 * c.share / 2 * .015).length;
+    big += every(s.m, c, now0 - minutes(30), now0).filter(t => t.usd > s.m.pair(c).liquidity.usd / 2 * .015).length;
   }
-  assert.ok(big >= 20, 'only ' + big + ' large orders in half an hour across ten coins');
+  assert.ok(big >= 20, 'only ' + big + ' large orders in half an hour across twelve coins');
 });
-test('candles, quotes and trades tell the same story, and volume rolls forward smoothly', async () => {
-  const s = market(), pool = (await coins(s))[0], c = s.m.byPool(pool), quote = async () => (await s.ask('https://api.dexscreener.com/latest/dex/pairs/solana/' + pool)).pairs[0]; let was = await quote();
-  for (let i = 1; i <= 20; i++) { s.to(now0 + i * 3000); const q = await quote(), last = s.m.since(c, now0 - 60000).at(-1), bar = s.m.candles(c, 60000, 2).sort((a, b) => b[0] - a[0])[0]; near(Number(q.priceUsd) / last.price, 1, 1e-9); near(bar[4] / last.price, 1, 1e-9); assert.ok(Math.abs(q.volume.h24 / was.volume.h24 - 1) < .002, 'a day of volume cannot jump in three seconds'); was = q; }
+test('there is always a crowd somewhere: hot coins trade several times a second, and take turns', () => {
+  const s = market(), leaders = new Set();
+  for (let i = 0; i < 12; i++) {
+    const t = now0 + i * minutes(23); s.to(t); const pace = s.m.established().map(c => [every(s.m, c, t - minutes(1), t).length, c.symbol]).sort((a, b) => b[0] - a[0]); leaders.add(pace[0][1]);
+    assert.ok(pace[2][0] > 240, 'only ' + pace.slice(0, 3).join(' ') + ' trades a minute on the busiest coins'); assert.ok(middle(pace.map(x => x[0])) > 80, 'the usual coin should trade more than once a second'); assert.ok(pace.at(-1)[0] >= 30, 'nobody trades ' + pace.at(-1)[1]);
+  }
+  assert.ok(leaders.size >= 5, 'the same few coins are always the busiest: ' + [...leaders]);
+});
+test('reported volume and trade counts match the trades on the tape', () => {
+  const s = market(), off = [];
+  for (const c of [...s.m.established(), ...s.m.graduates()]) { const list = every(s.m, c, now0 - minutes(5), now0), pair = s.m.pair(c), x = pair.volume.m5 / list.reduce((a, t) => a + t.usd, 0), n = (pair.txns.m5.buys + pair.txns.m5.sells) / list.length; off.push(Math.abs(Math.log(x))); assert.ok(n > .7 && n < 1.4, c.symbol + ' reports ' + n.toFixed(2) + ' times its trades'); assert.ok(x > .4 && x < 2.5, c.symbol + ' reports ' + x.toFixed(2) + ' times its volume'); }
+  assert.ok(middle(off) < .25, 'volume is usually off by ' + middle(off).toFixed(2));
+});
+test('candles, quotes and trades tell the same story, and volume rolls forward smoothly', () => {
+  const s = market();
+  for (const c of [...s.m.established().slice(0, 3), s.m.graduates()[0], s.m.newest()].filter(Boolean)) {
+    const pool = !c.curve; s.to(now0); let was = s.m.pair(c);
+    for (let i = 1; i <= 12; i++) { s.to(now0 + i * 3000); const q = s.m.pair(c), last = every(s.m, c, now0 - minutes(1), now0 + i * 3000).at(-1), bar = s.m.candles(c, 60000, 2).sort((a, b) => b[0] - a[0])[0]; near(Number(q.priceUsd) / last.price, 1, pool ? 1e-9 : 1e-4); near(bar[4] / last.price, 1, pool ? 1e-9 : 1e-4); if (pool) assert.ok(Math.abs(q.volume.h24 / was.volume.h24 - 1) < .002, 'a day of volume cannot jump in three seconds'); was = q; }
+  }
+});
+test('a launch that sells out its curve becomes a normal pool, and keeps its address', () => {
+  const s = market(), grads = s.m.graduates(); assert.ok(grads.length >= 2, 'nobody graduates');
+  for (const c of grads) { const p = s.m.pair(c); assert.equal(p.dexId, 'pumpswap'); assert.ok(p.liquidity.usd > 5000); assert.equal(s.m.byPool(c.pool), c); s.to(c.grad - 5000); assert.equal(s.m.pair(c).dexId, 'pumpfun'); assert.equal(s.m.pair(c).liquidity, undefined); assert.ok(s.m.progress(c, c.grad - 5000) > .8); s.to(now0); }
+});
+
+/* ---------- the control panel ---------- */
+const kinds = s => [s.m.established()[0], s.m.established()[21], [...s.m.coins.values()].find(c => c.curve && c.fate === 1 && c.stage === 'curve')];
+test('a pump or a dump goes where it was sent, through real buyers and sellers', () => {
+  for (const [x, ms] of [[2, 10000], [10, 45000], [.5, 10000], [.1, 45000]]) for (const at of [0, 1, 2]) {
+    const s = market(); s.m.newest(); const c = kinds(s)[at], p0 = s.m.priceAt(c, now0), plan = s.m.plan(c.pool, x), o = s.m.send(c.pool, { type: 'run', x, ms, then: 'hold' }); if (!o) { assert.ok(c.curve && x < 1); continue; }
+    s.to(o.at + ms); near(s.m.priceAt(c, o.at + ms) / plan.target, 1, .05); if (!plan.short) near(plan.target / p0, x, x * .01); const list = every(s.m, c, now0, o.at + ms), buys = list.filter(t => t.side === 'buy').length / list.length;
+    assert.ok(x > 1 ? buys > .6 : buys < .4, c.symbol + ' ' + x + 'x: ' + (buys * 100).toFixed(0) + '% buys'); near(s.m.story(c.pool, now0).trades, list.length, 0);
+    const paid = list.reduce((a, t) => a + (t.side === 'buy' ? t.usd : -t.usd), 0); near(paid / ((x > 1 ? 1 : -1) * plan.usd), 1, .1);
+  }
+});
+test('a price that was pumped or dumped is not knocked off its target right after it gets there', () => {
+  // Find moments when a large trader is about to jump the price, and get there just before.
+  const s = market(), hot = [...s.m.coins.values()].filter(c => !c.curve).slice(0, 12), jumps = [];
+  for (const c of hot) for (let k = 1, last = s.m.priceAt(c, now0); k < 1500; k++) { const t = now0 + k * 1000; s.to(t); const p = s.m.priceAt(c, t); if (Math.abs(p / last - 1) > .07 && k > 30) jumps.push([c.pool, t]); last = p; }
+  assert.ok(jumps.length > 5, 'found ' + jumps.length + ' large trades to test with');
+  for (const [pool, t] of jumps.slice(0, 40)) for (const x of [3, .4]) {
+    const { m, to } = market(); to(t - 12000); const c = m.byPool(pool), o = m.send(pool, { type: 'run', x, ms: 10000, then: 'hold' });
+    for (const after of [0, 1, 2, 3]) { const at = o.at + o.ms + after * 1000; to(at); const off = m.priceAt(c, at) / o.to - 1; assert.ok(Math.abs(off) < (after ? .1 : .01), `${c.symbol} ${x}x: ${after} s after it landed the price was ${(off * 100).toFixed(1)}% off`); }
+  }
+});
+
+test('commands never change what is already on the chart, and going back to normal undoes them', () => {
+  for (const at of [0, 1, 2]) {
+    const s = market(), quiet = market(); s.m.newest(); quiet.m.newest(); const c = kinds(s)[at], shot = () => JSON.stringify([s.m.candles(c, 15000, 120), s.m.candles(c, 3600000, 24), every(s.m, c, now0 - minutes(1), now0)]), before = shot();
+    s.m.send(c.pool, { type: 'run', x: 4, ms: 45000, then: 'back' }); s.m.send(c.pool, { type: 'order', side: 'buy', usd: 5000 }); s.m.send(c.pool, { type: 'crowd', x: 1 }); c.bars = c.path = c.ring = null; assert.equal(shot(), before, c.symbol);
+    s.to(now0 + minutes(1)); assert.ok(s.m.status(c.pool).runs.length); assert.ok(every(s.m, c, now0, now0 + minutes(1)).some(t => t.sent && t.side === 'buy' && Math.abs(t.usd / 5000 - 1) < .03));
+    s.m.send(c.pool, { type: 'reset' }); s.to(now0 + minutes(20)); near(s.m.priceAt(c, now0 + minutes(20)) / quiet.m.priceAt(quiet.m.byPool(c.pool), now0 + minutes(20)), 1, .01); assert.equal(s.m.status(c.pool).runs.length, 0);
+  }
+});
+test('stopping a pump leaves the price where it got to, and every tab and every reload sees the same chart', () => {
+  const s = market(), c = s.m.established()[12]; s.m.send(c.pool, { type: 'run', x: 10, ms: 60000, then: 'hold' }); s.to(now0 + 25000); const mid = s.m.priceAt(c, now0 + 25000); s.m.send(c.pool, { type: 'stop' }); s.to(now0 + 27000); near(s.m.priceAt(c, now0 + 27000) / mid, 1, .15); assert.equal(s.m.status(c.pool).runs.length, 0); assert.equal(s.m.send(c.pool, { type: 'stop' }), null);
+  const other = market(); other.m.load(JSON.parse(JSON.stringify(s.m.save()))); other.to(now0 + minutes(2)); s.to(now0 + minutes(2)); const d = other.m.byPool(c.pool); assert.deepEqual(other.m.candles(d, 15000, 60), s.m.candles(c, 15000, 60));
+  assert.doesNotThrow(() => other.m.load({ [c.mint]: [{ at: 'x' }, null, { type: 'run', at: now0, a: 1 }], nonsense: 5 })); assert.equal(other.m.byPool(c.pool).orders, null, 'broken saved commands are ignored');
+});
+test('the crowd can be turned up and down, and quiet is quiet even right after a wild crowd or a pump', () => {
+  const s = market(), c = s.m.established()[14]; let t = now0; const go = ms => s.to(t += ms), pace = () => every(s.m, c, t - minutes(1), t).length, usual = pace();
+  s.m.send(c.pool, { type: 'crowd', x: 1.2 }); go(75000); const wild = pace(); assert.ok(wild > usual * 2 && wild > 600, 'wild is only ' + wild + ' a minute, usual is ' + usual);
+  s.m.send(c.pool, { type: 'run', x: 3, ms: 10000, then: 'hold' }); go(11000); s.m.send(c.pool, { type: 'crowd', x: -.9 }); go(75000); assert.ok(pace() < wild / 8, 'quiet is ' + pace() + ' a minute, wild was ' + wild);
+});
+test('Trending mixes coins that have been around with coins that just launched', async () => {
+  const s = market(); let old = 0, fresh = 0;
+  for (let i = 0; i < 6; i++) {
+    const t = now0 + i * minutes(37); s.to(t); const list = (await (await s.m.fetch('https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?duration=1h&page=1')).json()).data.slice(0, 12).map(d => s.m.byPool(d.attributes.address));
+    const n = list.filter(c => t - c.created > minutes(360)).length; old += n; fresh += list.filter(c => t - c.created < minutes(60)).length; assert.ok(n >= 2, 'only ' + n + ' of the first twelve are older than six hours');
+  }
+  assert.ok(old >= 24 && fresh >= 10, old + ' older coins and ' + fresh + ' new ones in six lists');
+});
+test('a launch pumped past the end of its curve graduates, and nobody can sell more than there is', () => {
+  const s = market(); s.m.newest(); const c = kinds(s)[2]; assert.ok(s.m.plan(c.pool, 60).graduates); s.m.send(c.pool, { type: 'run', x: 60, ms: 20000, then: 'hold' }); s.to(now0 + 25000); assert.equal(s.m.pair(c).dexId, 'pumpswap'); assert.ok(s.m.graduates().includes(c));
+  const d = s.m.established()[21], plan = s.m.plan(d.pool, 1e-9); assert.ok(plan.short && plan.usd < plan.side); s.m.send(d.pool, { type: 'order', side: 'sell', usd: 1e9 }); s.to(now0 + 28000); assert.ok(s.m.priceAt(d, now0 + 28000) > 0); assert.ok(s.m.pair(d).liquidity.usd > 0);
 });
 
 /* ---------- trades and quotes, merged ---------- */
@@ -76,6 +149,13 @@ test('late trades are filed by time, and none is counted twice', () => {
   assert.deepEqual(F.trades('A', [trade('c', t + 3000, 3)]), { added: 1, late: false });
   assert.deepEqual(F.trades('A', [trade('b', t + 2000, 2), trade('c', t + 3000, 3), trade('a', t + 1000, 1)]), { added: 2, late: true });
   assert.deepEqual(F.since('A', 0).map(x => x.p), [1, 2, 3]); assert.equal(F.since('A', t + 2000).length, 2); assert.equal(F.since('A', 0).reduce((a, x) => a + x.v, 0), 150);
+});
+test('a page opened straight on a coin waits for the simulator, then follows every trade', async () => {
+  const { Feed, window, load } = run(`const window = {}, DEMO = true, samples = new Map(), tapes = new Map(), now = { pool: 'A', view: 'trade' }, document = { hidden: false }; let load; const practiceReady = new Promise(done => { load = done; }), num = x => typeof x === 'number', stitch = (a, b = []) => a.concat(b), ingest = () => {}, chartLive = () => { window.drawn = (window.drawn || 0) + 1; }, redraw = () => {}, priced = () => [], phone = { matches: false }, leader = false, innerHeight = 900, innerWidth = 1440, $ = () => ({ getBoundingClientRect: () => ({ top: 0, bottom: 100 }) });\n` + read('ui/js/35-feed.js'), '({ Feed, window, load })');
+  Feed.sync(); assert.equal(Feed.running, false); // the coin is on screen, the simulator is still on its way
+  window.SolisPractice = { trades: (pool, since) => since > 1e12 && window.sent ? [] : (window.sent = 1, [{ k: 1, at: Date.now(), side: 'buy', usd: 5, price: 2, tokens: 1, wallet: 'w' }]), quote: () => null }; load(true); await new Promise(r => setTimeout(r, 5));
+  try { assert.equal(Feed.running, true, 'the chart would stand still after a reload'); assert.equal(Feed.since('A', 0).at(-1).p, 2); assert.ok(window.drawn >= 1); } finally { Feed.stop(); }
+  assert.equal(Feed.running, false);
 });
 test('a quote sets the price, and its volume is only an estimate for the gap between two quotes', () => {
   const x = (at, price) => ({ pool: 'A', at, price, tf: { m5: { vol: 30000 } } }), live = feed(), demo = feed(true), t = 1e12;

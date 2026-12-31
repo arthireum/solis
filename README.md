@@ -65,6 +65,18 @@ Three things work differently without a server:
 - **Small tags with a dollar amount** mark large trades by other people. Tap one, or one of your own bubbles, to read it.
 - Right-click the chart, or press and hold on a phone, to place an order or an alert at that price.
 
+## Pump or dump a chart
+
+The **admin panel** shows what happens when a coin is pumped or dumped, to the chart and to your own position. Open it with **Admin** above the chart, or press `U`. It works in the demo market only, because real coins follow their real price.
+
+- **Pump** and **Dump** start with one tap. Under each button is the market cap it ends at. Type an exact target instead, or press **On chart** and tap the spot where the price should go.
+- **Speed** is how long the move takes. **Then it** decides what happens next: the price stays, drifts back slowly, or snaps back like a pump and dump.
+- **Whale buys** and **Whale sells** send one large order. **Crowd** changes how many people trade the coin.
+- The move is made of simulated buys and sells, so the candles, the volume and the trade list all show it. **ADMIN** marks a whale you sent.
+- **Back to normal** brings the coin back to where it would have been. What you did is kept in this browser, so the chart looks the same after a refresh and in other tabs.
+
+## Your numbers
+
 Under the buttons on a computer, and above them on a phone, are the four numbers trading apps show for every coin. **Bought** is everything you put in, **Sold** is everything you got back, **Holding** is what your coins count for at the price on screen, and **PnL** is sold plus holding, minus bought. **Sell initials** (Init on a phone) sells just enough to get back what you put in.
 
 **Guide**, in the bar at the bottom or under **More** on a phone, explains every line, mark and number in plain words.
@@ -79,7 +91,7 @@ Solis looks at the device and picks a phone, tablet or computer layout by itself
 | Discovery and launches | GeckoTerminal, Jupiter and DEX Screener lists. PumpPortal can stream launches while the launch screen is visible. Boosts are paid listings. |
 | Candles and recent trades | GeckoTerminal or configured CoinGecko access. When candles are refused or late, the chart builds them from the trades and quotes this page has seen, so your own trades always show. The grey outline before that is an estimate drawn from the reported 5 minute, 1, 6 and 24 hour changes, is labelled as one, and is replaced as soon as real candles arrive. |
 | Token evidence | Jupiter, Solana RPC, GeckoTerminal and RugCheck. Missing information is marked unknown. Launch-curve depth may be estimated. |
-| Demo market | Local synthetic trades and liquidity. Every price move comes from a simulated trade, large ones included, so busy coins never stand still. No live trades or price marks cross between portfolios. |
+| Demo market | Local synthetic trades and liquidity. Every price move comes from a simulated trade, large ones included. Busy coins trade several times a second, and which ones are busy changes over time. No live trades or price marks cross between portfolios. |
 
 Public endpoints can be delayed, rate-limited or unavailable. The data indicator reports the age of the response, which can differ from the time of the last on-chain trade. By default the browser may contact providers directly. Disable this under Preferences → Data to use the server route.
 

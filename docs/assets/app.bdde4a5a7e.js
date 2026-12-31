@@ -884,7 +884,7 @@ const Ledger = (() => {
     pay: 'usd', quickBuy: 100, quickSol: 1, buys: [50, 100, 250, 500], buysSol: [0.5, 1, 2, 5], sells: [25, 50, 75, 100],
     preset: 0, presets: [{ slip: 5, net: 0.0005 }, { slip: 12, net: 0.002 }, { slip: 25, net: 0.01 }],
     exits: { on: false, rules: [{ type: 'sl', at: 20, sell: 100 }, { type: 'tp', at: 50, sell: 50 }, { type: 'tp', at: 100, sell: 100 }] },
-    realFill: true, delay: '0', reducedMotion: false, tapFX: true, lossLimit: 0, sound: true, volume: 0.5, haptics: true, notify: false, hotkeys: true, instant: false, instantAt: null,
+    realFill: true, delay: '0', reducedMotion: false, tapFX: true, lossLimit: 0, sound: true, volume: 0.5, haptics: true, notify: false, hotkeys: true, instant: false, instantAt: null, admin: { ms: 45000, then: 'hold' }, adminAt: null,
     direct: true, stream: true, hideAmounts: false, seenIntro: false, ownImpact: true, seenImpact: false
   });
   const initial = (cash = 10000) => ({
@@ -1328,7 +1328,7 @@ const DEMO = DEMO_ONLY || ['practice', 'offline'].includes(mode);
 const KEY = DEMO ? 'memelab-practice-v3' : 'memelab-v1';
 const practiceReady = !DEMO || window.SolisPractice ? Promise.resolve(true) : new Promise(done => {
   const tag = document.createElement('script');
-  tag.src = 'assets/practice.09f318f287.js';
+  tag.src = 'assets/practice.733ec6d74a.js';
   tag.onload = () => done(!!window.SolisPractice);
   tag.onerror = () => done(false);
   document.head.append(tag);
@@ -1399,7 +1399,7 @@ function redraw(...names) {
   if (!queued) { queued = true; requestAnimationFrame(drawNow); }
 }
 // What shows the coin's price or your result. It is always drawn together, so two numbers on one screen never disagree.
-const priced = () => ['top', 'ribbon', 'rail', 'head', 'hold', 'tradebar', 'instant', 'ticket', ...(ui.dock === 'positions' ? ['dock'] : [])];
+const priced = () => ['top', 'ribbon', 'rail', 'head', 'hold', 'tradebar', 'instant', 'admin', 'runbar', 'ticket', ...(ui.dock === 'positions' ? ['dock'] : []), ...(sheet?.name === 'admin' ? ['sheet'] : [])];
 function drawNow() {
   queued = false; const todo = dirty; dirty = new Set();
   for (const r of regions) if (todo.has(r.name) && (!r.views || r.views.includes(now.view))) { try { r.draw(); } catch (e) { console.error('Could not draw ' + r.name, e); } }
@@ -1492,7 +1492,7 @@ const current = () => now.pool ? Q.get(now.pool) || null : null;
 const factsOf = x => facts.get(x.mint) || (brief.has(x.mint) ? { jup: brief.get(x.mint) } : x.facts ? { jup: x.facts } : {});
 const creatorOf = x => x?.mint && factsOf(x).jup?.creator || null; // the wallet that launched the coin, when Jupiter reports it
 // Wallets that go by a name on this coin: its creator, and the ones you watch.
-const DEV = 'DEV';
+const DEV = 'DEV', ADMIN = 'ADMIN';
 function namesFor(x, { dev = true, watched = true } = {}) { const by = new Map(watched ? engine.S.wallets.map(w => [w.address, (w.label || w.address.slice(0, 4)).slice(0, 12)]) : []), creator = dev && creatorOf(x); if (creator) by.set(creator, DEV); return by; }
 
 async function refreshQuotes(ids, force = false, route = 'quotes') {
@@ -1510,6 +1510,12 @@ function onMoved(from, x) {
   const held = !!engine.S.positions[from], moved = leader && engine.movePool(from, x);
   if (moved) { save(); addLog('move', x.symbol + ' moved to ' + venue(x), x); if (held) toast(ticker(x) + ' moved to ' + venue(x), { detail: 'Your position and orders moved with it.', icon: 'grad', go: x.pool }); }
   if (now.pool === from) { if (!held) toast(ticker(x) + ' now trades on ' + venue(x), { icon: 'grad' }); openCoin(x, true); }
+}
+// The demo market is right here on the page, so its coins can be read every second without asking a server.
+function readDemo(ids) {
+  const S = window.SolisPractice; if (!S) return; let changed = false, mine = false;
+  for (const pool of new Set(ids.map(i => i.pool))) { const x = S.quote(pool); if (!x) continue; ingest(x, x.at); if (engine.S.positions[pool]) mine = true; if (leader) changed = engine.tick(pool) || changed; }
+  if (changed || mine) save(); redraw();
 }
 const idOf = x => ({ pool: x.pool, mint: x.mint });
 const mustWatch = () => [...Object.values(engine.S.positions), ...engine.S.limits.filter(o => o.status === 'Working'), ...engine.S.alerts.filter(a => !a.hit)].map(idOf);
@@ -1617,6 +1623,7 @@ function drawTabs() {
 act.more = () => openSheet('more', () => sheetFrame('More', html`<div class="list-menu">
   ${!phone.matches && window.innerWidth <= 935 ? html`<a href="#trenches" data-a="leave">${icon('rocket')}<b>Trenches</b><small>Follow new launches and migrations</small></a>` : ''}
   <a href="#activity" data-a="leave">${icon('receipt')}<b>Activity</b><small>Orders, trades and alerts</small></a>
+  <button data-a="admin">${icon('rocket')}<b>Admin panel</b><small>Pump or dump a chart and see what happens</small></button>
   <button data-a="guide">${icon('info')}<b>How to read the trading screen</b><small>Lines, marks and numbers in plain words</small></button>
   <a href="#trackers" data-a="leave">${icon('binoculars')}<b>Public activity</b><small>Read-only address lookup</small></a>
   <a href="#research" data-a="leave">${icon('sparkle')}<b>Research</b><small>Hand a coin to Grok or Claude</small></a>
@@ -1701,12 +1708,14 @@ function onEngine(type, e) {
   if (type === 'alert') { const a = e.alert, say = a.symbol + (a.when === 'lte' ? ' fell to ' : ' reached ') + (a.metric === 'cap' ? money(a.value) + ' market cap' : priceText(a.value)); addLog('alert', say, a); const message = logText({ ...a, text: say }); toast(message, { icon: 'bell-on', go: a.pool, ms: 12000 }); chime.alert(); buzz([30, 60, 30]); notice('Price alert', message, a.pool); }
   if (type === 'expired') { addLog('expired', 'Order expired: ' + e.order.symbol, e.order); toast('Order expired: ' + ticker(e.order), { kind: 'warn' }); }
 }
-// Mark a change to the observed market price separately from the simulated fill.
+// Mark a change to the observed market price separately from the simulated fill. A busy coin changes price several times a second, so there
+// is a pause between two flashes. Without it the number would strobe, and a phone would restyle the page on every frame.
+let pulsed = 0;
 function quotePulse(up) {
-  if (document.hidden || prefs().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t = performance.now(); if (t - pulsed < 1700 || document.hidden || prefs().reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const el = $('tk-head').querySelector('.tk-big,.reading');
-  if (!el?.animate || el.getAnimations().length) return; // one flash at a time, or a busy coin would strobe
-  el.animate([{ color: css(up ? '--up' : '--down') }, { color: css('--ink') }], { duration: 780, easing: 'ease-in' });
+  if (!el?.animate) return; pulsed = t;
+  el.animate([{ color: css(up ? '--up' : '--down') }, { color: css('--ink') }], { duration: 620, easing: 'ease-in' });
 }
 // Your own fill moves the chart at once, and the big number flashes with it.
 const fillShown = t => { Chart.touch(t); if (now.pool !== t.pool || Math.abs(t.moved || 0) < .5) return; const el = $('tk-head'); el.classList.remove('jolt', 'buy', 'sell'); void el.offsetWidth; el.classList.add('jolt', t.side); };
@@ -1781,7 +1790,7 @@ const css = name => getComputedStyle(document.documentElement).getPropertyValue(
  * quote every couple of seconds. Nothing here is made up. If nobody traded, nothing moves. */
 
 const Feed = (() => {
-  const KEEP = 1800, books = new Map(); // pool -> { steps, seen, last }
+  const KEEP = DEMO ? 5000 : 1800, books = new Map(); // pool -> { steps, seen, last }
   function bookOf(pool) {
     let b = books.get(pool); if (b) return b;
     // Prices this page already saw for the coin, on a list for instance, are the start of its history.
@@ -1806,17 +1815,24 @@ const Feed = (() => {
   function since(pool, ms) { const l = pool ? bookOf(pool).steps : []; let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; if (l[m].t < ms) lo = m + 1; else hi = m; } return lo ? l.slice(lo) : l; }
 
   /* ---------- demo ---------- */
-  let ticker = null, drawn = 0, listed = 0; const sim = () => DEMO && window.SolisPractice, heard = new Map(); // pool -> time of the last trade read from the simulator
-  const named = (pool, list) => list.map(x => ({ id: pool.slice(0, 5) + x.k, at: x.at, side: x.side, usd: x.usd, price: x.price, tokens: x.tokens, wallet: x.wallet }));
+  // On a phone the trades are below the chart, behind the buy buttons until you scroll down. Rows nobody can see are not drawn.
+  const tapeSeen = () => {
+    const r = $('dock-body').getBoundingClientRect(), bar = phone.matches && !$('trade-bar').hidden ? $('trade-bar').getBoundingClientRect() : null;
+    return r.bottom > 0 && r.top < (bar && bar.width > innerWidth * .7 ? bar.top : innerHeight);
+  };
+  let ticker = null, drawn = 0; const sim = () => DEMO && window.SolisPractice, heard = new Map(); // pool -> time of the last trade read from the simulator
+  const named = (pool, list) => list.map(x => ({ id: pool.slice(0, 5) + x.k, at: x.at, side: x.side, usd: x.usd, price: x.price, tokens: x.tokens, wallet: x.wallet, sent: x.sent }));
   function play() {
     const pool = now.pool; if (!sim() || !pool || document.hidden || now.view !== 'trade') return;
-    const t = Date.now(), had = tapes.get(pool), fresh = named(pool, window.SolisPractice.trades(pool, Math.max(heard.get(pool) || 0, t - 6 * 60000))); if (!fresh.length && had) return;
-    if (fresh.length) heard.set(pool, fresh.at(-1).at); trades(pool, fresh); tapes.set(pool, { data: merge(fresh.reverse(), had?.data), at: t, error: null });
+    const t = Date.now(), due = t - drawn > 320, seen = due && tapeSeen(), had = tapes.get(pool), fresh = named(pool, window.SolisPractice.trades(pool, Math.max(heard.get(pool) || 0, t - 6 * 60000))); if (!fresh.length && had) return;
+    if (fresh.length) heard.set(pool, fresh.at(-1).at); trades(pool, fresh); tapes.set(pool, { data: stitch(fresh.reverse(), had?.data), at: t, error: null });
     const x = window.SolisPractice.quote(pool); if (x) { ingest(x, x.at); if (leader && engine.tick(pool)) { save(); redraw(); } }
-    chartLive(); if (t - drawn > 320) { drawn = t; redraw(...priced()); } if (t - listed > 800) { listed = t; redraw('dock'); }
+    chartLive(); if (due) { drawn = t; redraw(...priced(), ...(seen ? ['dock'] : [])); }
   }
-  // Called whenever the screen or the coin changes.
-  function sync() { if (sim() && now.view === 'trade') { ticker = ticker || setInterval(play, 170); play(); } else if (ticker) { clearInterval(ticker); ticker = null; } }
+  // Called whenever the screen or the coin changes. A page opened straight on a coin gets here before the simulator has loaded, so then
+  // it waits. It used to give up, and the chart stood still until another coin was opened.
+  const stop = () => { clearInterval(ticker); ticker = null; };
+  function sync() { if (DEMO && !sim()) return void practiceReady.then(ok => { if (ok && sim()) sync(); }); if (sim() && now.view === 'trade') { ticker = ticker || setInterval(play, 170); play(); } else if (ticker) stop(); }
 
   /* ---------- launch curve stream ---------- */
   // One real trade, the moment PumpPortal reports it. The reserves it carries are the exact price after the trade.
@@ -1830,7 +1846,7 @@ const Feed = (() => {
     chartLive(); redraw(...priced(), 'dock');
   }
 
-  return { trades, quote, since, sync, told, get running() { return !!ticker; } };
+  return { trades, quote, since, sync, stop, told, get running() { return !!ticker; } };
 })();
 
 /* 40-chart.js */
@@ -1884,6 +1900,7 @@ const Chart = (() => {
     chart = LC.createChart(box, { autoSize: true, layout: { attributionLogo: true }, rightPriceScale: { borderVisible: false, entireTextOnly: true, scaleMargins: { top: .13, bottom: .25 } }, timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 5, minBarSpacing: 1.2 }, crosshair: { mode: 0 }, localization: { priceFormatter: label, tickmarksPriceFormatter: ticks }, kineticScroll: { touch: true, mouse: false } });
     vol = chart.addSeries(LC.HistogramSeries, { priceScaleId: 'vol', priceFormat: { type: 'volume' }, lastValueVisible: false, priceLineVisible: false }); chart.priceScale('vol').applyOptions({ scaleMargins: { top: .82, bottom: 0 } });
     chart.subscribeCrosshairMove(e => { legend(e); hover(e); }); chart.subscribeClick(tapped); chart.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && r.from < 25) older(); });
+    chart.timeScale().subscribeSizeChange(w => { if (unfit && w > 0) draw(true); });
     look(); wireDrag(box); return true;
   }
   function build() {
@@ -1972,13 +1989,16 @@ const Chart = (() => {
   // Candles you traded in stand out, because your own volume is part of them.
   const volume = b => !b[5] ? { time: local(b[0]) } : ({ time: local(b[0]), value: b[5], color: hue(b[4] >= b[1] ? '--up' : '--down') + (b[7] ? 'e6' : '80') });
 
-  let drawnK = 0;
+  // A page opened straight on a coin can draw before the chart is on screen. The zoom has to wait until there is a width to fill, or
+  // hundreds of hair-thin candles would be squeezed in.
+  let drawnK = 0, unfit = false;
   function draw(fit) {
     if (!chart || !shown.pool) return; build(); const k = drawnK = K(), c = conf(), was = tip; view = R.on ? bars.slice(0, R.i + 1) : bend(compose());
     const last = view.at(-1)?.[4] * k || 1; main.applyOptions({ priceFormat: { type: 'custom', formatter: label, minMove: 10 ** (Math.floor(Math.log10(last)) - (inCap() ? 3 : 5)) } });
     main.setData(view.map(b => point(b, k))); vol.setData(c.volume ? view.map(volume) : []);
     chart.priceScale('right').applyOptions({ mode: c.log ? 1 : 0 }); indicators(k); orderLines(); marks(); note(); legend();
-    if (fit && view.length) { const wide = $('chart').clientWidth - 64, most = phone.matches ? clamp(Math.floor(wide / 8.4), 28, 60) : clamp(Math.floor(wide / 8), 55, 140), n = clamp(view.length + 1, phone.matches ? 26 : 50, most); chart.timeScale().setVisibleLogicalRange({ from: view.length - n, to: view.length + room() }); chart.priceScale('right').applyOptions({ autoScale: true }); }
+    if (fit) unfit = !($('chart').clientWidth > 0);
+    if (fit && !unfit && view.length) { const wide = $('chart').clientWidth - 64, most = phone.matches ? clamp(Math.floor(wide / 8.4), 28, 60) : clamp(Math.floor(wide / 8), 55, 140), n = clamp(view.length + 1, phone.matches ? 26 : 50, most); chart.timeScale().setVisibleLogicalRange({ from: view.length - n, to: view.length + room() }); chart.priceScale('right').applyOptions({ autoScale: true }); }
     tip = !fit && was && was.t === view.at(-1)?.[0] ? was : null; if (tip) glide(); // keep moving from where the candle was, so a fill is seen to push it
   }
   // The newest prices, without rebuilding the chart.
@@ -2068,7 +2088,7 @@ const Chart = (() => {
           const spot = place(x - w / 2) || place(x - w + gap * .5) || (who && place(x - gap * .5)); if (!spot) continue; const [left, cy] = spot, up = m.side === 'buy', tx = left + 7.5 + lead;
           if (Math.abs(cy - y) > 20) { g.strokeStyle = hue('--line-2'); g.lineWidth = 1; g.beginPath(); g.moveTo(x, cy - dir * 8); g.lineTo(x, y + dir * (used > 6 ? used : 3)); g.stroke(); }
           g.globalAlpha = who ? 1 : .84; g.fillStyle = who ? hue('--raise') : paper; g.beginPath(); g.roundRect(left, cy - 8, w, 16, 5); g.fill(); g.globalAlpha = 1; g.fillStyle = hue(up ? '--up' : '--down'); g.beginPath(); g.moveTo(tx - 3.5, cy + (up ? 2.5 : -2.5)); g.lineTo(tx + 3.5, cy + (up ? 2.5 : -2.5)); g.lineTo(tx, cy + (up ? -3 : 3)); g.fill();
-          g.textAlign = 'left'; if (who) { g.font = `700 10.5px ${FONT}`; g.fillStyle = hue(who === DEV ? '--amber' : '--blue'); g.fillText(who, left + 5, cy + .5); g.font = `650 10.5px ${FONT}`; } g.fillStyle = hue('--ink-2'); g.fillText(words, tx + 6.5, cy + .5); g.textAlign = 'center'; stack.set(key, used + 16); placed.push([left, cy - 8, left + w, cy + 8]); this.spots.push({ x: left + w / 2, y: cy, r: 16, m });
+          g.textAlign = 'left'; if (who) { g.font = `700 10.5px ${FONT}`; g.fillStyle = hue(who === DEV ? '--amber' : who === ADMIN ? '--violet' : '--blue'); g.fillText(who, left + 5, cy + .5); g.font = `650 10.5px ${FONT}`; } g.fillStyle = hue('--ink-2'); g.fillText(words, tx + 6.5, cy + .5); g.textAlign = 'center'; stack.set(key, used + 16); placed.push([left, cy - 8, left + w, cy + 8]); this.spots.push({ x: left + w / 2, y: cy, r: 16, m });
         }
       }
       if (more) requestAnimationFrame(repaint);
@@ -2080,6 +2100,7 @@ const Chart = (() => {
     for (const t of [...list].reverse()) put(t, { own: true, usd: t.usd || t.quantity * t.fill || 100 });
     if (!R.on && x?.pool === shown.pool) {
       const names = people(x, first), told = new Set(names.map(w => w.at + w.side)); for (const w of names) put({ time: w.at, side: w.side, price: w.price }, { own: false, who: w.who, usd: w.usd });
+      if (conf().whales && sim() && !display.april) for (const w of window.SolisPractice.sent(shown.pool, first)) { told.add(w.at + w.side); put({ time: w.at, side: w.side, price: w.price }, { own: false, who: ADMIN, usd: w.usd }); }
       if (conf().whales) for (const w of whales(x, Math.max(first, bars.length && state === 'live' ? (bars.at(-1)[0] + size()) * 1000 : first))) if (!told.has(w.t + w.side)) put({ time: w.t, side: w.side, price: w.p }, { own: false, usd: w.v });
     }
     dots.set([...by.values()]);
@@ -2096,14 +2117,15 @@ const Chart = (() => {
   const said = p => num(supply()) && prefs().unit === 'cap' ? money(p * supply()) + ' MC' : priceText(p); // a price in the words the page is using right now
   // What a mark has to say when you point at it or tap it.
   function told(m) {
-    const t = m.list[0], when = clockText(t.time), buy = m.side === 'buy'; if (!m.own) return [(m.who === DEV ? 'The creator ' + (buy ? 'bought ' : 'sold ') : m.who ? m.who + (buy ? ' bought ' : ' sold ') : buy ? 'Large buy, ' : 'Large sale, ') + usd(m.usd) + (m.n > 1 ? ' in ' + m.n + ' trades' : ''), when + ' at ' + said(t.price)];
+    const t = m.list[0], when = clockText(t.time), buy = m.side === 'buy'; if (!m.own) return [(m.who === DEV ? 'The creator ' + (buy ? 'bought ' : 'sold ') : m.who === ADMIN ? 'Your whale ' + (buy ? 'bought ' : 'sold ') : m.who ? m.who + (buy ? ' bought ' : ' sold ') : buy ? 'Large buy, ' : 'Large sale, ') + usd(m.usd) + (m.n > 1 ? ' in ' + m.n + ' trades' : ''), when + ' at ' + said(t.price)];
     if (R.on) return [(buy ? 'Bought ' : 'Sold ') + usd(m.usd)];
     const q = m.list.reduce((a, t) => a + t.quantity, 0), fill = m.list.reduce((a, t) => a + t.quantity * t.fill, 0) / q, pnl = m.list.reduce((a, t) => a + (t.pnl || 0), 0), moved = (m.list.reduce((a, t) => a * (1 + (t.moved || 0) / 100), 1) - 1) * 100, x = onScreen();
     return [(buy ? 'You bought ' : 'You sold ') + usd(m.usd) + (m.n > 1 ? ' in ' + m.n + ' trades' : ''), when + ' at ' + said(fill), Math.abs(moved) >= .05 && 'Moved the price ' + pct(moved), !buy ? 'Profit ' + gain(pnl) : x?.price && 'Since then ' + pct((x.price / fill - 1) * 100)].filter(Boolean);
   }
   const markAt = (p, pad = 0) => dots.spots.map(s => ({ s, d: Math.hypot(s.x - p.x, s.y - p.y) })).filter(h => h.d < h.s.r + pad).sort((a, b) => a.d - b.d)[0]?.s;
+  let picked = null; // set while the admin panel waits for a spot on the chart
   function tapped(e) {
-    if (!e.point) return; const p = e.point, box = $('chart').getBoundingClientRect(), beside = { x: box.left + p.x + 14, y: box.top + p.y }, cross = !R.on && crossAt(p); if (cross) return takeOff(cross.spec);
+    if (!e.point) return; if (picked) { const f = picked, v = main.coordinateToPrice(e.point.y); picked = null; return f(num(v) && v > 0 ? fromAxis(v) : null); } const p = e.point, box = $('chart').getBoundingClientRect(), beside = { x: box.left + p.x + 14, y: box.top + p.y }, cross = !R.on && crossAt(p); if (cross) return takeOff(cross.spec);
     const l = labelAt(p, 2); if (l?.spec.tell) { buzz(6); return openMenu(l.spec.tell().filter(Boolean), beside); } const s = markAt(p, 4); if (s && !R.on) { buzz(6); openMenu(told(s.m).map(head => ({ head })), beside); }
   }
   // With a mouse, pointing at a mark is enough.
@@ -2151,6 +2173,7 @@ const Chart = (() => {
     }
     if (c.lines) for (const a of S.alerts) if (a.pool === now.pool && !a.hit) { const s = supply(), price = a.metric === 'cap' ? a.value / s : a.value; if (num(price)) out.push({ id: 'a' + a.id, price, color: '--ink-3', ink: '--bg', name: 'Alert', near: .25, dots: true, set: q => { a.value = a.metric === 'cap' ? q * s : q; const x = current(); if (x?.price) a.when = q <= x.price ? 'lte' : 'gte'; return 'Alert moved to ' + said(q); }, cut: () => { const at = S.alerts.indexOf(a); S.alerts.splice(at, 1); return { text: 'Alert removed', undo: () => S.alerts.splice(at, 0, a) }; }, tell: () => [{ head: 'Alert at ' + said(price) }, { head: 'You hear about it when the price gets here. Drag it to move it.' }] }); }
     if (!DEMO && real?.price && Math.abs(engine.pushAt(now.pool)) >= .01) out.push({ id: 'real', price: real.price, color: '--ink-3', ink: '--bg', name: small ? 'Real' : 'Real price', dots: true, near: .9, tell: () => [{ head: 'The real market is at ' + said(real.price) }, { head: modeText('The rest of the move is your own paper trade. It fades as real trades come in.', 'Your price impact fades as other trades come in.') }] }); // so your own spike is never mistaken for the market
+    const aim = Admin.goal(); if (aim) out.push({ id: 'goal', price: aim.price, color: '--violet', ink: '--bg', name: aim.name, value: said(aim.price).replace(' MC', ''), dots: true, near: .9, pin: true, tell: () => [{ head: 'The admin panel is taking the price to ' + said(aim.price) }] });
     const top = c.peak && seen && peakOf(real); if (top > seen * 1.01) out.push({ id: 'peak', price: top, color: '--ink-3', ink: '--bg', name: 'ATH', value: pct((seen / top - 1) * 100, 0), dots: true, quiet: true, tell: () => [{ head: 'All-time high ' + said(top) }, { head: 'The highest this coin has traded. The price is ' + pct((seen / top - 1) * 100, 0) + ' from it now.' }] });
     return out;
   }
@@ -2161,7 +2184,7 @@ const Chart = (() => {
   // Where everything goes this frame. A label sits at the left edge, on its own line. If another one is in the way it steps just
   // over or under it, in the order of the lines, and a short stroke leads to its line. Failing that it moves right, then further off.
   function plan(g, area) {
-    const tall = phone.matches ? 20 : 19, last = area.width * (phone.matches ? .8 : .6), hit = (a, b, c, d) => board.taken.find(p => a < p[2] && c > p[0] && b < p[3] && d > p[1]); board.taken = [board.words, [0, area.height - 32, 48, area.height]];
+    const tall = phone.matches ? 20 : 19, last = area.width * (phone.matches ? .8 : .6), hit = (a, b, c, d) => board.taken.find(p => a < p[2] && c > p[0] && b < p[3] && d > p[1]); board.taken = [board.words, [0, area.height - 32, 48, area.height], ...(Admin.covers ? [Admin.covers] : [])];
     for (const l of order) {
       const s = l.spec, moving = drag?.spec.id === s.id && drag.at, y = main.priceToCoordinate(toAxis(moving || s.price)); l.y = y; l.box = l.cross = null; if (!num(y)) continue; l.off = y < 0 ? -1 : y > area.height ? 1 : 0; if (l.off && !s.pin) continue;
       l.name = moving && s.moved ? s.moved(moving) : s.name; l.value = moving && s.moved ? '' : (l.off ? (l.off < 0 ? '↑ ' : '↓ ') : '') + (s.value || ''); g.font = `700 10.5px ${FONT}`; l.w1 = g.measureText(l.name).width + 12; g.font = `650 10.5px ${FONT}`; l.w2 = l.value.trim() ? g.measureText(l.value).width + 12 : 0; l.w3 = s.cut && !R.on ? (phone.matches ? 22 : 18) : 0;
@@ -2293,7 +2316,7 @@ const Chart = (() => {
   function touch(t) { if (shown.pool !== now.pool || R.on || now.view !== 'trade' || !chart || !view.length) return; if (!tip) { const b = view.at(-1); tip = { t: b[0], c: b[4], h: b[2], l: b[3] }; } draw(); reveal(); if (t?.pool === shown.pool) pop(t); }
   // New trades turned up. If they belong to candles already on screen, those are rebuilt.
   function heard(late) { if (R.on || shown.pool !== now.pool || !chart) return; if (state === 'live' && bars.length) bars = outline(); if (late || state === 'live') draw(); else live(); }
-  return { load, live, tick: () => { if (chart && timeLeft()) repaint(); }, look, wake, draw, retry, heard, touch, marks: () => { marks(); orderLines(); }, lines: orderLines, refit: () => draw(true), fitted: () => { chart?.applyOptions(reach()); requestAnimationFrame(() => draw(true)); }, get state() { return state; }, get replaying() { return R.on; }, stopReplay, get at() { return at; }, get source() { return DEMO ? modeText(source, 'Solis candles') : source; }, get view() { return view; } };
+  return { load, live, pick: f => { picked = f; }, tick: () => { if (chart && timeLeft()) repaint(); }, look, wake, draw, retry, heard, touch, marks: () => { marks(); orderLines(); }, lines: orderLines, refit: () => draw(true), fitted: () => { chart?.applyOptions(reach()); requestAnimationFrame(() => draw(true)); }, get state() { return state; }, get replaying() { return R.on; }, stopReplay, get at() { return at; }, get source() { return DEMO ? modeText(source, 'Solis candles') : source; }, get view() { return view; } };
 })();
 const chartLive = () => Chart.live();
 
@@ -2399,8 +2422,9 @@ async function fetchCoin() {
 async function loadTape() { const pool = now.pool; if (!pool || Feed.running) return; const t = tapes.get(pool) || { data: null }; if (t.busy || (t.at && Date.now() - t.at < (t.gap || 9000))) return; t.busy = true;
   tapes.set(pool, t); try { const r = await Net.ask('trades', pool), heard = Feed.trades(pool, r.data); Object.assign(t, { data: merge(r.data, t.data), at: r.at, error: null, gap: heard.added > 2 ? 8500 : 14000 }); if (heard.added && now.pool === pool) Chart.heard(heard.late); } catch (e) { t.error = e.message; } t.busy = false;
   if (tapes.size > 24) tapes.delete(tapes.keys().next().value); if (now.pool === pool) redraw('dock', 'flow'); }
-// Newest first, each trade once.
-function merge(fresh, had) { const seen = new Set(), key = x => (x.id || x.at) + x.side + Math.round(x.usd || 0); return [...fresh, ...(had || [])].filter(x => !seen.has(key(x)) && seen.add(key(x))).sort((a, b) => b.at - a.at).slice(0, 400); }
+// Newest first, each trade once. The demo hands over only what is new, so there only the seam has to be looked at.
+const stitch = (fresh, had) => !had?.length ? merge(fresh) : !fresh.length ? had : [...merge(fresh, had.slice(0, 30)), ...had.slice(30, 900)];
+function merge(fresh, had) { const seen = new Set(), key = x => (x.id || x.at) + x.side + Math.round(x.usd || 0); return [...fresh, ...(had || [])].filter(x => !seen.has(key(x)) && seen.add(key(x))).sort((a, b) => b.at - a.at).slice(0, DEMO ? 900 : 400); }
 // Other pools for this coin, and other coins wearing the same ticker.
 async function loadSiblings(x) {
   if (siblings.has(x.mint) || !x.symbol) return; siblings.set(x.mint, null);
@@ -2421,13 +2445,13 @@ act['unit-set'] = el => { if (prefs().unit !== el.dataset.v) act.unit(); };
 const unitSeg = () => html`<div class="seg tight unit-seg" role="group" aria-label="Show market cap or price">${[['cap', 'MC'], ['price', 'Price']].map(([v, l]) => html`<button data-a="unit-set" data-v="${v}" class="${prefs().unit === v ? 'on' : ''}" aria-pressed="${String(prefs().unit === v)}" title="${v === 'cap' ? 'Market cap' : 'Price per coin'}">${l}</button>`)}</div>`;
 const outLinks = x => DEMO || display.privacy ? [] : [['DEX Screener', 'https://dexscreener.com/solana/' + x.pool], ['Solscan', 'https://solscan.io/token/' + x.mint], ['RugCheck', 'https://rugcheck.xyz/tokens/' + x.mint], ['Bubblemaps', 'https://app.bubblemaps.io/sol/token/' + x.mint], /pump$/.test(x.mint) && ['Pump.fun', 'https://pump.fun/coin/' + x.mint], ['Search X for this address', 'https://x.com/search?q=' + x.mint + '&f=live']].filter(Boolean).map(([text, href]) => ({ text, href }));
 act.outside = el => { const x = current(); if (x) openMenu([{ head: 'Open ' + (ticker(x) || 'coin') + ' in' }, ...outLinks(x)], el.getBoundingClientRect()); };
-act['coin-more'] = el => { const x = current(); if (!x) return; openMenu([{ text: 'Set an alert', icon: 'bell', run: () => alertSheet(x) }, { text: 'Copy address', icon: 'copy', run: () => copy(x.mint, 'Address copied') }, { text: 'Review with AI', icon: 'sparkle', run: () => act.review() }, privacyAction(), { text: 'Hide this coin', icon: 'hide', run: () => hideCoin(x) }, '-', ...outLinks(x)], el.getBoundingClientRect()); };
+act['coin-more'] = el => { const x = current(); if (!x) return; openMenu([{ text: 'Pump or dump it', icon: 'rocket', run: () => act.admin() }, { text: 'Set an alert', icon: 'bell', run: () => alertSheet(x) }, { text: 'Copy address', icon: 'copy', run: () => copy(x.mint, 'Address copied') }, { text: 'Review with AI', icon: 'sparkle', run: () => act.review() }, privacyAction(), { text: 'Hide this coin', icon: 'hide', run: () => hideCoin(x) }, '-', ...outLinks(x)], el.getBoundingClientRect()); };
 
 region('head', ['trade'], () => {
   const x = onScreen(), el = $('tk-head'); if (!x) return paint(el,html`<div class="tk-row">${phone.matches ? html`<button class="ghost" data-a="back" aria-label="Back">${icon('back')}</button>` : ''}${!lists.trending?.error ? html`<span class="spin"></span>` : icon('plug')}<span class="mute">${lists.trending?.error ? 'Market data unavailable' : 'Loading market data…'}</span><button class="link" data-a="find">Search</button>${phone.matches ? marketButton() : ''}</div>`);
   const f = factsOf(x), old = !x.at || Date.now() - x.at > Ledger.FRESH_MS, holders = f.jup?.holders ?? f.gecko?.holders, tf = x.tf || {};
   if (phone.matches) return paint(el, html`<div class="tkp-bar"><button class="ghost" data-a="back" aria-label="Back">${icon('back')}</button>${coinPic(x, 34, x.curve?.progress)}<div class="tkp-name"><b>${ticker(x) || 'Unknown'}</b><small>${coinName(x) || venue(x)}</small></div>${marketButton()}<button class="ghost" data-a="find" aria-label="Search">${icon('search')}</button>${starBtn(x)}<button class="ghost" data-a="coin-more" aria-label="More">${icon('dots')}</button></div>
-    <div class="tkp-price ${ptone(tf.h1?.change)}"><div><button data-a="unit" class="reading wide" aria-label="Switch between market cap and price">${headline(x)}</button><div class="tkp-sub"><span class="${ptone(tf.h1?.change)}">${pct(tf.h1?.change)} <small>1h</small></span><span class="${ptone(tf.h24?.change)}">${pct(tf.h24?.change)} <small>24h</small></span>${old ? html`<span class="tag warn">${x.at ? 'Price ' + ago(x.at) + ' old' : 'No price'}</span>` : fromYou(x) || html`<span class="mute">${byCap(x) ? price(x.price) : money(x.cap) + ' MC'}</span>`}</div></div>${unitSeg()}</div>`);
+    <div class="tkp-price ${ptone(tf.h1?.change)}"><div><button data-a="unit" class="reading wide" aria-label="Switch between market cap and price">${headline(x)}</button><div class="tkp-sub"><span class="${ptone(tf.h1?.change)}">${pct(tf.h1?.change)} <small>1h</small></span><span class="${ptone(tf.h24?.change)}">${pct(tf.h24?.change)} <small>24h</small></span>${old ? html`<span class="tag warn">${x.at ? 'Price ' + ago(x.at) + ' old' : 'No price'}</span>` : fromYou(x) || html`<span class="mute">${byCap(x) ? price(x.price) : money(x.cap) + ' MC'}</span>`}${DEMO ? html`<button class="admin-pill" data-a="admin">${icon('rocket')}Admin</button>` : ''}</div></div>${unitSeg()}</div>`);
   const change = tf.h24?.change;
   const venueAge = x.created ? ago(x.created) : '';
   paint(el,html`<div class="tk-row" data-k="${x.pool}">
@@ -2464,7 +2488,7 @@ region('chartbar', ['trade'], () => {
   paint($('chart-bar'), html`<div class="seg tight frames">${frames.map(f => html`<button data-a="frame" data-v="${f}" class="${on === f ? 'on' : ''}" title="${FRAME_WORDS[f]} candles">${f}</button>`)}<button data-a="frame-more" class="more" aria-haspopup="menu" aria-label="All candle lengths">${icon('down')}</button></div>
     <button class="ghost" data-a="chart-type" aria-label="Switch between candles and a line" title="Candles or line">${icon(c.type === 'candles' ? 'candles' : 'line')}</button><button class="tool" data-a="chart-tools" aria-haspopup="${small ? 'dialog' : 'menu'}" aria-label="What the chart shows" title="What the chart shows">${icon('tune')}${small ? '' : raw('<span class="t">Display</span>')}</button>
     ${small ? '' : html`<button class="tool" data-a="chart-cur" title="Quote in dollars or ${x?.quote || 'SOL'}">${c.currency === 'usd' ? 'USD' : x?.quote || 'SOL'} ${icon('swap')}</button>`}<span class="gap"></span>
-    ${small ? '' : html`<button class="tool ${Chart.replaying ? 'on' : ''}" data-a="replay" aria-label="Replay past candles" title="${modeText('Practice on past candles', 'Replay past candles')}">${icon('replay')}<span class="t">Replay</span></button>`}<button class="ghost" data-a="chart-full" aria-label="Full screen chart" title="Full screen (F)">${icon($('chart-box').classList.contains('full') ? 'unfull' : 'full')}</button>`);
+    ${small ? '' : html`<button class="tool ${Admin.open ? 'on' : ''}" data-a="admin" aria-label="Admin panel" title="Pump or dump this chart (U)">${icon('rocket')}<span class="t">Admin<span class="w"> panel</span></span></button><button class="tool ${Chart.replaying ? 'on' : ''}" data-a="replay" aria-label="Replay past candles" title="${modeText('Practice on past candles', 'Replay past candles')}">${icon('replay')}<span class="t">Replay</span></button>`}<button class="ghost" data-a="chart-full" aria-label="Full screen chart" title="Full screen (F)">${icon($('chart-box').classList.contains('full') ? 'unfull' : 'full')}</button>`);
 });
 // Everything the chart can show, each drawn the way it looks there, so this list is also the key to the chart.
 const DISPLAY = [
@@ -2664,8 +2688,8 @@ const DOCK = {
     const mine = own.filter(f => f.time >= since).map(f => ({ id: f.id, at: f.time, side: f.side, usd: f.quantity * f.fill, tokens: f.quantity, price: f.fill, you: true })), seen = new Set(data.map(d => d.at + d.side)), past = ui.tape === 'dev' && DEMO ? (window.SolisPractice?.creator(now.pool, 0) || []).filter(d => !seen.has(d.at + d.side)).map(d => ({ ...d, tokens: d.usd / d.price, wallet: dev })) : [];
     const all = mine.length || past.length ? [...data, ...mine, ...past].sort((a, b) => b.at - a.at) : data, keep = { all: () => true, big: d => d.usd >= big, dev: d => d.wallet && d.wallet === dev, you: d => d.you }[ui.tape] || (d => d.side === ui.tape), cap = s && byCap(x);
     const kept = all.filter(keep), list = kept.slice(0, phone.matches && !ui.more ? 10 : 90), top = Math.max(1, ...list.map(d => d.usd || 0)), tabs = [['all', 'All'], ['buy', 'Buys'], ['sell', 'Sells'], ['big', 'Large'], dev && ['dev', 'Dev'], own.length && ['you', 'You']].filter(Boolean);
-    const who = d => { if (d.you) return html`<b class="you">You</b>`; if (!d.wallet) return DASH; const name = names.get(d.wallet); return html`${name ? html`<b class="${name === DEV ? 'amber' : 'watched'}">${name}</b> ` : ''}${name && phone.matches ? '' : solscan('account', d.wallet, phone.matches ? d.wallet.slice(0, 4) : cut(d.wallet))}`; };
-    return html`<div class="dock-tools"><div class="seg tight">${tabs.map(([v, l]) => html`<button data-a="tape" data-v="${v}" class="${ui.tape === v ? 'on' : ''}">${l}</button>`)}</div><small>${t?.error ? t.error + '. ' : ''}${Feed.running || Date.now() - t?.at < 3000 ? html`<i class="lamp ${DEMO ? 'sim' : ''}"></i> ${DEMO ? modeText('Simulated', 'Streaming') : 'Live'}` : t?.at ? 'Read ' + ago(t.at) + ' ago' : ''}</small></div>${list.length ? html`<div class="scroll"><table class="tbl tape"><thead><tr><th>Age</th><th>Type</th><th>Value (USD)</th><th class="wide-only">Amount</th><th>${cap ? 'Market cap' : 'Price'}</th><th>Trader</th></tr></thead><tbody>${list.map(d => html`<tr data-k="${d.id || d.at + d.side}" class="${d.you ? 'mine' : d.usd >= big ? 'large' : ''}"><td class="mute">${ago(d.at)}</td><td class="${d.side === 'buy' ? 'up' : 'down'}"><span class="type-badge">${d.side === 'buy' ? 'Buy' : 'Sell'}</span></td><td class="bar ${d.side}" style="--w:${(Math.sqrt((d.usd || 0) / top) * 100).toFixed(0)}%">${usd(d.usd)}</td><td class="wide-only">${short(d.tokens)}</td><td>${cap ? money(d.price * s) : price(d.price)}</td><td>${who(d)}${d.id && !d.you && !past.includes(d) ? html` ${solscan('tx', d.id, icon('out'))}` : ''}</td></tr>`)}</tbody></table></div>` : nothing({ dev: 'No trades by the creator', you: 'You have not traded this coin' }[ui.tape] || 'Nothing here yet', ui.tape === 'dev' ? 'None in the trades loaded here. Risk checks show how much the creator still holds.' : '')}${phone.matches && !ui.more && kept.length > 10 ? html`<div class="more"><button class="btn small" data-a="tape-more">Show more trades</button></div>` : ''}`;
+    const who = d => { if (d.you) return html`<b class="you">You</b>`; if (d.sent && !display.april) return html`<b class="violet">Admin</b>`; if (!d.wallet) return DASH; const name = names.get(d.wallet); return html`${name ? html`<b class="${name === DEV ? 'amber' : 'watched'}">${name}</b> ` : ''}${name && phone.matches ? '' : solscan('account', d.wallet, phone.matches ? d.wallet.slice(0, 4) : cut(d.wallet))}`; };
+    return html`<div class="dock-tools"><div class="seg tight">${tabs.map(([v, l]) => html`<button data-a="tape" data-v="${v}" class="${ui.tape === v ? 'on' : ''}">${l}</button>`)}</div><small>${t?.error ? t.error + '. ' : ''}${Feed.running || Date.now() - t?.at < 3000 ? html`<i class="lamp ${DEMO ? 'sim' : ''}"></i> <span class="runs">${DEMO ? modeText('Simulated', 'Streaming') : 'Live'}</span><span class="held">Paused</span>` : t?.at ? 'Read ' + ago(t.at) + ' ago' : ''}</small></div>${list.length ? html`<div class="scroll tape-box"><table class="tbl tape ${data.length > 12 && data[0].at - data[12].at < 9000 ? 'quick' : ''}"><thead><tr><th>Age</th><th>Type</th><th>Value (USD)</th><th class="wide-only">Amount</th><th>${cap ? 'Market cap' : 'Price'}</th><th>Trader</th></tr></thead><tbody>${list.map(d => html`<tr data-k="${d.id || d.at + d.side}" class="${d.you ? 'mine' : d.usd >= big ? 'large' : ''}"><td class="mute">${ago(d.at)}</td><td class="${d.side === 'buy' ? 'up' : 'down'}"><span class="type-badge">${d.side === 'buy' ? 'Buy' : 'Sell'}</span></td><td class="bar ${d.side}" style="--w:${(Math.sqrt((d.usd || 0) / top) * 100).toFixed(0)}%">${usd(d.usd)}</td><td class="wide-only">${short(d.tokens)}</td><td>${cap ? money(d.price * s) : price(d.price)}</td><td>${who(d)}${d.id && !d.you && !past.includes(d) ? html` ${solscan('tx', d.id, icon('out'))}` : ''}</td></tr>`)}</tbody></table></div>` : nothing({ dev: 'No trades by the creator', you: 'You have not traded this coin' }[ui.tape] || 'Nothing here yet', ui.tape === 'dev' ? 'None in the trades loaded here. Risk checks show how much the creator still holds.' : '')}${phone.matches && !ui.more && kept.length > 10 ? html`<div class="more"><button class="btn small" data-a="tape-more">Show more trades</button></div>` : ''}`;
   },
   traders: () => { const t = tapes.get(now.pool); if (!t?.data) return t?.error ? nothing('No traders to show', t.error) : bones(6); const list = traders(t.data).slice(0, 40), names = namesFor(current()), tag = w => { const n = names.get(w); return n ? html`<b class="${n === DEV ? 'amber' : 'watched'}">${n}</b> ` : ''; }; return html`<div class="dock-tools"><small>Biggest traders in the last ${t.data.length} trades, not all time.</small></div><div class="scroll"><table class="tbl"><thead><tr><th>Trader</th><th>Bought</th><th>Sold</th><th>Net</th><th class="wide-only">Trades</th><th class="wide-only">Last</th></tr></thead><tbody>${list.map((w, i) => html`<tr data-k="${w.wallet}"><td>${tag(w.wallet)}${solscan('account', w.wallet, cut(w.wallet))} <button class="mini" data-a="track" data-v="${w.wallet}">${icon('binoculars')}${phone.matches ? '' : 'Watch'}</button></td><td class="up">${money(w.buy)}</td><td class="down">${money(w.sell)}</td><td class="${tone(w.buy - w.sell)}">${money(w.buy - w.sell)}</td><td class="wide-only">${w.n}</td><td class="wide-only">${ago(w.last)}</td></tr>`)}</tbody></table></div>`; },
   holders: () => { const f = facts.get(current()?.mint); if (!f?.list) return f?.busy ? bones(6) : nothing('Holder list unavailable', (f?.errors?.rpc || 'The public Solana RPC did not answer') + (STANDALONE ? '. Public Solana endpoints often refuse websites, so this list comes and goes.' : '. A private RPC address on the server makes this dependable.')); const KIND = { pool: ['Pool', 'info'], program: ['Program', 'info'], burned: ['Burned', 'good'] }; return html`<div class="dock-tools"><small>The 20 largest accounts. "Program" means a contract owns it, such as a pool or a lock.</small></div><div class="scroll"><table class="tbl"><thead><tr><th>Holder</th><th>Share</th><th>Amount</th><th>Value</th></tr></thead><tbody>${f.list.map((h, i) => html`<tr data-k="${h.account}"><td>${i + 1}. ${solscan('account', h.owner || h.account, cut(h.owner || h.account))} ${KIND[h.kind] ? html`<span class="tag ${KIND[h.kind][1]}">${KIND[h.kind][0]}</span>` : ''}</td><td class="bar buy" style="--w:${Math.min(100, h.pct * 3).toFixed(0)}%">${h.pct.toFixed(2)}%</td><td>${short(h.amount)}</td><td>${money(h.amount * (current()?.price || 0))}</td></tr>`)}</tbody></table></div>`; },
@@ -2673,9 +2697,12 @@ const DOCK = {
 };
 const nothing = (title, text, button) => html`<div class="empty"><b>${title}</b>${text ? html`<p>${text}</p>` : ''}${button || ''}</div>`;
 const bones = n => html`<div class="bones" aria-label="Loading">${Array.from({ length: n }, (_, i) => raw(`<div class="bone" style="width:${92 - i * 7 % 40}%"></div>`))}</div>`;
+// A busy coin prints ten trades a second. Point at the list and it holds still, so you can read it or press a link.
+let tapeOf = '';
+const tapeHeld = () => { const now1 = now.pool + ui.tape + prefs().unit, same = tapeOf === now1; tapeOf = now1; return same && canHover.matches && !!$('dock-body').querySelector('.tape-box:hover'); };
 region('dock', ['trade'], () => {
   const S = engine.S, held = Object.keys(S.positions).length, open = S.limits.filter(o => o.status === 'Working').length, mine = S.trades.filter(t => t.mint === current()?.mint).length, tabs = [['trades', 'Trades'], ['positions', 'Positions', held], ['orders', 'Orders', open], ['fills','My trades',mine], ['holders','Holders'], ['traders','Top traders']];
-  paint($('dock-tabs'), tabs.map(([v, l, n]) => html`<button data-a="dock" data-v="${v}" class="${ui.dock === v ? 'on' : ''}">${v==='trades'?icon('pulse'):''}${l}${n ? html` <small>${n}</small>` : ''}</button>`)); paint($('dock-body'), (DOCK[ui.dock] || DOCK.trades)());
+  paint($('dock-tabs'), tabs.map(([v, l, n]) => html`<button data-a="dock" data-v="${v}" class="${ui.dock === v ? 'on' : ''}">${v==='trades'?icon('pulse'):''}${l}${n ? html` <small>${n}</small>` : ''}</button>`)); if (ui.dock !== 'trades' || !tapeHeld()) paint($('dock-body'), (DOCK[ui.dock] || DOCK.trades)());
 });
 act.dock = el => { ui.dock = el.dataset.v; redraw('dock'); $('dock-body').scrollTop = 0; }; act['tape-more'] = () => { ui.more = true; redraw('dock'); }; act.tape = el => { ui.tape = el.dataset.v; redraw('dock'); };
 { // drag the divider to give the chart or the tables more room
@@ -2691,7 +2718,8 @@ region('tradebar', null, () => {
   const p = engine.S.positions[x.pool], P = prefs(), busy = sending.has(x.pool + 'buy') ? 'buy' : sending.has(x.pool + 'sell') ? 'sell' : '', off = busy ? raw('disabled') : '', init = p && !p.dead && initialsPct(p);
   paint(el, html`${tally(x)}
     <div class="tb-row ${busy === 'buy' ? 'busy' : ''}">${amounts().map((v, i) => html`<button class="b" data-a="instant-buy" data-v="${v}" data-k="b${i}" aria-label="Buy ${payText(v)} now" ${off}>${payText(v)}</button>`)}<button class="b tb-edit" data-a="ticket" data-v="${p ? '' : 'buy'}" data-k="be" aria-label="Another amount, or a limit order">${icon('edit')}</button></div>
-    ${p?.dead ? html`<div class="tb-row one"><button class="s" data-a="write-off" data-p="${x.pool}">No liquidity left. Write it off</button></div>` : p ? html`<div class="tb-row ${busy === 'sell' ? 'busy' : ''}">${P.sells.map((v, i) => html`<button class="s" data-a="instant-sell" data-v="${v}" data-k="s${i}" aria-label="Sell ${v}% now" ${off}>${v}%</button>`)}<button class="s tb-init ${init ? '' : 'dim'}" data-a="initials" data-p="${x.pool}" data-k="si" aria-label="Sell initials: get back what you put in" ${off}>Init</button></div>` : html`<div class="tb-row one"><button class="btn buy" data-a="ticket" data-v="buy">Buy ${ticker(x) || ''}</button></div>`}`);
+    ${p?.dead ? html`<div class="tb-row one"><button class="s" data-a="write-off" data-p="${x.pool}">No liquidity left. Write it off</button></div>` : p ? html`<div class="tb-row ${busy === 'sell' ? 'busy' : ''}">${P.sells.map((v, i) => html`<button class="s" data-a="instant-sell" data-v="${v}" data-k="s${i}" aria-label="Sell ${v}% now" ${off}>${v}%</button>`)}<button class="s tb-init ${init ? '' : 'dim'}" data-a="initials" data-p="${x.pool}" data-k="si" aria-label="Sell initials: get back what you put in" ${off}>Init</button></div>` : html`<div class="tb-row one"><button class="btn buy" data-a="ticket" data-v="buy">Buy ${ticker(x) || ''}</button></div>`}
+    ${DEMO ? html`<button class="tb-admin" data-a="admin" data-k="ad">${icon('rocket')}Admin panel</button>` : ''}`);
 });
 const glideTo = id => { if ($('chart-box').classList.contains('full')) act['chart-full'](); $(id).scrollIntoView({ behavior: calm.matches || prefs().reducedMotion ? 'auto' : 'smooth', block: 'center' }); };
 act['hold-look'] = () => glideTo('hold'); act['tape-look'] = () => { act.dock({ dataset: { v: 'trades' } }); glideTo('dock'); };
@@ -2741,10 +2769,142 @@ region('instant', null, () => {
   paint(el, html`<div class="instant-head">${coinPic(x, 20)}<b>${ticker(x)} <span class="thin mute">${headline(x)}</span></b>${presetSeg()}<button class="ghost" data-a="instant" title="Back to the side column (I)" aria-label="Back to the side column">${icon('unfull')}</button></div><div class="instant-body">${pads(x, P.hotkeys && device.kind === 'desktop')}</div>`);
 });
 Object.assign(act, { instant: () => { prefs().instant = !prefs().instant; save(); redraw(); }, 'instant-buy': el => { const x = current(); if (x) submit({ ...idOf(x), symbol: x.symbol, side: 'buy', usd: toUsd(Number(el.dataset.v)) }); }, 'instant-sell': el => { const x = current(); if (x && engine.S.positions[x.pool]) submit({ ...idOf(x), symbol: x.symbol, side: 'sell', pct: Number(el.dataset.v) }); } });
-{ let from = null; const el = $('instant');
-  el.addEventListener('pointerdown', e => { if (!e.target.closest('.instant-head') || e.target.closest('button')) return; const r = el.getBoundingClientRect(); from = [e.clientX - r.left, e.clientY - r.top]; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', e => { if (!from) return; el.style.left = clamp(e.clientX - from[0], 4, innerWidth - el.offsetWidth - 4) + 'px'; el.style.top = clamp(e.clientY - from[1], 4, innerHeight - el.offsetHeight - 4) + 'px'; });
-  const end = () => { if (!from) return; from = null; prefs().instantAt = [parseInt(el.style.left), parseInt(el.style.top)]; save(); }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); }
+// Drag a floating panel by its head. It never leaves the window, also when the window gets smaller.
+function movable(el, keep) {
+  let from = null, went = false; const put = (x, y) => { el.style.left = clamp(x, 4, Math.max(4, innerWidth - el.offsetWidth - 4)) + 'px'; el.style.top = clamp(y, 4, Math.max(4, innerHeight - el.offsetHeight - 4)) + 'px'; };
+  el.addEventListener('pointerdown', e => { if (!e.target.closest('.instant-head') || e.target.closest('button')) return; const r = el.getBoundingClientRect(); from = [e.clientX - r.left, e.clientY - r.top]; went = false; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', e => { if (from) { went = true; put(e.clientX - from[0], e.clientY - from[1]); keep([parseInt(el.style.left), parseInt(el.style.top)]); } });
+  const end = () => { if (!from) return; from = null; if (went) keep([parseInt(el.style.left), parseInt(el.style.top)]); save(); }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  addEventListener('resize', () => { if (!el.hidden && el.style.left) put(parseInt(el.style.left), parseInt(el.style.top)); });
+}
+movable($('instant'), at => { prefs().instantAt = at; });
+
+/* 55-admin.js */
+/* The admin panel. Pump the coin on screen, dump it, send in a whale or a crowd, and watch what that does to the chart and to your
+ * own position. It works in the demo market, where Solis makes the price. Real coins follow their real market, so there the panel only
+ * offers the way over. The simulator carries out the commands (scripts/demo/mock-market.mjs). This file is the buttons. */
+
+const Admin = (() => {
+  const SPEED = [[10000, 'Fast', '10s'], [45000, 'Normal', '45s'], [240000, 'Slow', '4m']], THEN = [['hold', 'Stays'], ['fade', 'Drifts back'], ['back', 'Snaps back']];
+  const UP = [1.5, 2, 5, 10], DOWN = [.75, .5, .2, .05], CROWD = [[-.9, 'Quiet'], [0, 'Normal'], [.5, 'Busy'], [1.2, 'Wild']];
+  // goal: what is typed as an exact target. picking: the next tap on the chart sets it. last: the newest pump or dump sent from this page.
+  let open = false, goal = '', picking = false, last = null;
+  const sim = () => DEMO && window.SolisPractice || null, here = () => sim() && now.view === 'trade' && !Chart.replaying ? onScreen() : null;
+  const set = () => { const a = prefs().admin; if (!SPEED.some(s => s[0] === a.ms)) a.ms = 45000; if (!THEN.some(s => s[0] === a.then)) a.then = 'hold'; return a; };
+
+  /* ---------- words and numbers ---------- */
+  // 2 reads as 2x, 1.5 as +50% and 0.2 as −80%.
+  const times = x => x >= 1.945 ? (x < 9.95 ? +x.toFixed(1) : x < 1000 ? Math.round(x) : short(x)) + 'x' : pct((x - 1) * 100, Math.abs(x - 1) < .095 ? 1 : 0);
+  // Two digits are enough to say where a button leads, and they do not flicker with every trade.
+  const rough = v => { const [size, unit] = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']].find(u => v >= u[0] * .995) || [1, '']; return '$' + Number((v / size).toPrecision(2)) + unit; };
+  const place = (x, p) => byCap(x) ? rough(p * supplyOf(x)) : price(Number(p.toPrecision(2)));
+  // Whales in proportion: what sends a small coin flying would not be noticed on a big one. They keep their size while you use them,
+  // and only grow or shrink once the pool has.
+  const neat = v => { const d = 10 ** Math.floor(Math.log10(v)), n = v / d; return d * (n < 1.6 ? 1 : n < 3.5 ? 2.5 : n < 7.5 ? 5 : 10); };
+  let whales = { pool: '', side: 0 };
+  function whalesFor(pool, side) { if (whales.pool !== pool || side > whales.side * 3 || side < whales.side / 3) whales = { pool, side, buy: [.05, .25, 1, 2.5].map(k => neat(side * k)), sell: [.05, .15, .35, .7].map(k => neat(side * k)) }; return whales; }
+  const cash = v => '$' + (v >= 1e6 ? v / 1e6 + 'M' : v >= 1000 ? v / 1000 + 'K' : v);
+  const wait = ms => { const s = Math.max(1, Math.ceil(ms / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; };
+
+  /* ---------- what is going on ---------- */
+  const state = pool => sim()?.status(pool) || null, running = pool => state(pool)?.runs.at(-1) || null;
+  // Counting trades takes a moment, so it is done once a second.
+  let counted = { id: '', at: 0, sum: null };
+  function since(pool, at) { const id = pool + at, t = Date.now(); if (counted.id !== id || t - counted.at > 950) counted = { id, at: t, sum: at < t ? sim().story(pool, at) : null }; return counted.sum; }
+  let pace = { pool: '', at: 0, n: 0 };
+  function perMinute(pool) { const t = Date.now(); if (pace.pool !== pool || t - pace.at > 950) pace = { pool, at: t, n: Math.round((sim().story(pool, t - 20000)?.trades || 0) * 3) }; return pace.n; }
+  // What came of the last one. Worked out once, when it is over.
+  function result(pool) {
+    if (!last || last.pool !== pool || running(pool)) return null; const t = Date.now();
+    if (!last.sum) { const x = Q.get(pool); last.sum = sim().story(pool, last.at); last.done = t; last.pnl = rideOf(x)?.pnl ?? null; if (!last.sum) last = null; }
+    return last && t - last.done < 6e5 ? last : null;
+  }
+  const doing = r => r.phase === 'reset' ? 'Going back to normal' : r.phase === 'rest' ? (r.up ? 'At the top' : 'At the bottom') : r.phase === 'back' ? (r.up ? 'Dumping it back' : 'Bouncing back') : (r.up ? 'Pumping ' : 'Dumping ') + times(r.x);
+  const ended = r => r.reset ? 'Back to normal' : r.cut ? 'Stopped at ' + times(r.sum.price / r.price) : r.then === 'back' ? (r.up ? 'Pumped and dumped' : 'Dumped and bounced') : (r.up ? 'Pumped ' : 'Dumped ') + times(r.x);
+
+  /* ---------- commands ---------- */
+  const after = () => { redraw(); Chart.lines(); };
+  function send(order) { const x = here(); return x ? sim().send(x.pool, order) : null; }
+  function run(times) {
+    const x = here(), a = set(); if (!x || !(times > 0)) return; const mine = rideOf(x)?.pnl ?? null, o = send({ type: 'run', x: times, ms: a.ms, then: a.then });
+    if (!o) return oops(Error(times < 1 ? 'It is already as low as it can go.' : times > 1 ? 'It is already as high as it can go.' : 'It is already there.'));
+    last = { pool: x.pool, at: o.at, up: o.x > 1, x: o.x, then: a.then, price: x.price, mine }; picking = false; buzz([10, 30, 10]); chime.tap(); if (phone.matches && sheet?.name === 'admin') closeSheet(); after();
+  }
+  // A typed or picked target, as a price per coin.
+  const wanted = x => { const v = readNumber(goal); return v > 0 ? (byCap(x) ? v / supplyOf(x) : v) : null; };
+  Object.assign(act, {
+    admin: () => {
+      if (!sim()) return offer(); if (Chart.replaying) Chart.stopReplay(); if (now.view !== 'trade') go('trade'); picking = false;
+      if (!phone.matches) { open = !open; return after(); }
+      openSheet('admin', () => { const x = here(); return sheetFrame(x ? html`Admin panel <span class="mute">${ticker(x)} ${headline(x)}</span>` : 'Admin panel', x ? body(x) : html`<p class="mute">Open a coin first.</p>`); }, { look: 'clear-sheet admin-sheet' });
+    },
+    'admin-ms': el => { set().ms = Number(el.dataset.v); save(); after(); }, 'admin-then': el => { set().then = el.dataset.v; save(); after(); }, 'admin-go': el => run(Number(el.dataset.v)),
+    'admin-exact': () => { const x = here(), p = x && wanted(x); if (!p) return oops(Error('Type a ' + (x && byCap(x) ? 'market cap, like 5M.' : 'price first.'))); run(p / sim().plan(x.pool, 1).price); },
+    'admin-pick': () => { if (picking) return act['admin-unpick'](); picking = true; closeSheet(); Chart.pick(p => { picking = false; const x = here(); if (p > 0 && x) run(p / sim().plan(x.pool, 1).price); after(); }); after(); }, 'admin-unpick': () => { picking = false; Chart.pick(null); after(); },
+    'admin-whale': el => { const x = here(), usd = Number(el.dataset.v), side = el.dataset.t; if (!x) return; if (!send({ type: 'order', side, usd })) return oops(Error(side === 'sell' ? 'It is already as low as it can go.' : 'It is already as high as it can go.')); buzz(12); chime.tap(); after(); },
+    'admin-crowd': el => { if (send({ type: 'crowd', x: Number(el.dataset.v) })) { buzz(8); after(); } },
+    'admin-stop': () => { if (send({ type: 'stop' })) { if (last) last.cut = true; buzz(8); after(); } },
+    'admin-reset': () => { const x = here(), o = send({ type: 'reset' }); if (!o) return; last = { pool: x.pool, at: o.at, reset: true, price: x.price, mine: rideOf(x)?.pnl ?? null }; buzz(12); if (phone.matches && sheet?.name === 'admin') closeSheet(); after(); }
+  });
+  inputs['admin-goal'] = el => { goal = el.value; redraw('admin', 'sheet'); };
+
+  // Real coins cannot be pumped from here, so say so and show the way.
+  let bring = false; try { bring = sessionStorage.getItem('solis-admin') === '1'; sessionStorage.removeItem('solis-admin'); } catch { /* storage is off */ }
+  const offer = () => openSheet('admin', () => sheetFrame('Admin panel', html`<p>Pump a chart, dump it, or send in a whale, and see what happens to the coin and to your position.</p><p class="mute">It works in the ${modeText('demo', 'Solis')} market. A real coin follows its real price, and nothing here can move that. Your live portfolio stays as it is.</p>`, html`<button class="btn main big" data-a="admin-over">${icon('rocket')}Open it in the ${modeText('demo', 'Solis')} market</button>`));
+  act['admin-over'] = () => { try { sessionStorage.setItem('solis-admin', '1'); } catch { /* it opens without the panel */ } switchMarket('practice'); };
+
+  /* ---------- the panel ---------- */
+  const seg = (name, list, on) => html`<div class="seg tight">${list.map(([v, text, note]) => html`<button data-a="${name}" data-v="${v}" class="${on === v ? 'on' : ''}" aria-pressed="${String(on === v)}">${text}${note ? html`<small>${note}</small>` : ''}</button>`)}</div>`;
+  function report(x) { // the pump under way, or what came of the last one
+    const r = running(x.pool), at = s => html`<b>${spot(x, s)}</b>`, trades = s => s ? html`${count(s.trades)} trades, <span class="up">${money(s.bought)}</span> bought, <span class="down">${money(s.sold)}</span> sold` : raw('&nbsp;');
+    if (r) { const s = since(x.pool, r.at); return html`<div class="ad-now" data-k="now"><div class="row between"><b>${doing(r)}</b><span>${wait(r.left)} left</span><button class="btn small" data-a="admin-stop">Stop</button></div><div class="ad-bar ${r.phase === 'back' ? (r.up ? 'down' : 'up') : r.phase === 'reset' ? '' : r.up ? 'up' : 'down'}"><i style="transform:scaleX(${r.done.toFixed(3)})"></i></div><small>${trades(s)}</small></div>`; }
+    const e = result(x.pool); if (!e) return ''; const s = e.sum, now1000 = 1000 * s.price / e.price;
+    return html`<div class="ad-now" data-k="now"><div class="row between"><b>${ended(e)}</b><button class="ghost" data-a="admin-clear" aria-label="Clear">${icon('x')}</button></div><small>${at(e.price)} to ${at(s.price)}${e.then === 'back' && !e.cut ? html`, by way of ${at(e.up ? s.high : s.low)}` : ''}</small><small>${trades(s)}</small>
+      <small>${prefs().hideAmounts ? '' : num(e.pnl) ? html`Your PnL${num(e.mine) ? html` went from <b class="${tone(e.mine)}">${gain(e.mine)}</b> to` : ' is'} <b class="${tone(e.pnl)}">${gain(e.pnl)}</b>` : html`$1,000 in at the start would be worth <b class="${tone(now1000 - 1000)}">${usd(now1000)}</b> now`}</small></div>`;
+  }
+  act['admin-clear'] = () => { last = null; redraw(); };
+  function body(x) {
+    const S = sim(), a = set(), st = state(x.pool), base = S.plan(x.pool, 1); if (!base) return ''; const low = S.plan(x.pool, 1e-9).x, top = S.plan(x.pool, 1e12).x, big = whalesFor(x.pool, base.side);
+    // A coin cannot fall below the money that has to stay in its pool, so some of the deep dumps end in the same place. One of them is enough.
+    const move = (list, look) => { let was = 1; return html`<div class="four">${list.map(m => { const p = S.plan(x.pool, m), same = Math.abs(p.x / was - 1) < .02; was = p.x; return html`<button class="${look}" data-a="admin-go" data-v="${m}" ${same ? raw('disabled') : ''} title="Takes about ${money(p.usd)} of ${m > 1 ? 'buys' : 'sells'}">${times(p.short && !same ? p.x : m)}<small>${same ? DASH : place(x, p.target)}</small></button>`; })}</div>`; };
+    const whale = side => html`<div class="four">${big[side].map(v => { const m = side === 'buy' ? Math.min(top, (1 + v / base.side) ** 2) : Math.max(low, Math.max(0, 1 - v / base.side) ** 2); return html`<button class="${side === 'buy' ? 'b' : 's'}" data-a="admin-whale" data-t="${side}" data-v="${v}" title="One ${side === 'buy' ? 'buy' : 'sale'} of ${usd(v)}">${cash(v)}<small>${times(m)}</small></button>`; })}</div>`;
+    const p = wanted(x), to = p && S.plan(x.pool, p / base.price), away = st?.away || 1, pushed = st && (Math.abs(away - 1) > .03 || st.crowd || st.runs.length), crowd = CROWD.reduce((m, c) => Math.abs(c[0] - (st?.crowd || 0)) < Math.abs(m - (st?.crowd || 0)) ? c[0] : m, 0);
+    return html`${report(x)}
+      <div class="ad-set"><span>Speed</span>${seg('admin-ms', SPEED, a.ms)}<span>Then it</span>${seg('admin-then', THEN, a.then)}
+        <span>Pump</span>${move(UP, 'b')}<span>Dump</span>${move(DOWN, 's')}</div>
+      <form class="ad-exact" data-s="admin-exact"><input data-i="admin-goal" value="${goal}" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Exact ${byCap(x) ? 'market cap' : 'price'}" placeholder="${byCap(x) ? 'MC, like 5M' : 'Price'}"><button class="btn small">Go</button><button type="button" class="btn small ${picking ? 'main' : ''}" data-a="admin-pick" title="Pick the target on the chart">${icon('target')}On chart</button></form>
+      ${to ? html`<small class="ad-note">${to.short ? html`It can only get to <b>${place(x, to.target)}</b>. ` : ''}${Math.abs(to.x - 1) < .004 ? 'It is already there.' : html`<b class="${tone(to.x - 1)}">${times(to.x)}</b> from here. Takes about ${money(to.usd)} of ${to.x > 1 ? 'buys' : 'sells'}.`}</small>` : ''}
+      <div class="ad-set"><span>Whale<br>buys</span>${whale('buy')}<span>Whale<br>sells</span>${whale('sell')}<span>Crowd</span>${seg('admin-crowd', CROWD, crowd)}</div>
+      <div class="ad-foot"><button class="btn small" data-a="admin-reset" ${pushed && running(x.pool)?.phase !== 'reset' ? '' : raw('disabled')}>${icon('replay')}Back to normal</button><small>${Math.abs(away - 1) > .03 ? `${away >= 1.945 ? times(away) : Math.round(Math.abs(away - 1) * 100) + (away > 1 ? '% above' : '% below')} normal` : html`${count(perMinute(x.pool))} trades a minute`}</small></div>`;
+  }
+  region('admin', null, () => {
+    if (bring && here()) { bring = false; setTimeout(act.admin, 300); }
+    const el = $('admin'), x = open && !phone.matches ? here() : null; el.hidden = !x; if (!x) return;
+    paint(el, html`<div class="instant-head">${icon('rocket', 'violet')}<b>Admin panel <span class="thin mute">${ticker(x)}</span></b><button class="ghost" data-a="admin" title="Close (U)" aria-label="Close">${icon('x')}</button></div><div class="instant-body">${body(x)}</div>`);
+    // Until someone moves it, it lies over the coin list, so the chart and the trade buttons stay in view.
+    const at = prefs().adminAt; if (at && el.style.left) return; const rail = $('rail').getBoundingClientRect(), center = $('chart-box').getBoundingClientRect(), x0 = at?.[0] ?? (rail.width > 200 ? rail.left : center.left + 8), y0 = at?.[1] ?? Math.max(rail.height ? rail.top : center.top, 64); el.style.width = (rail.width > 200 ? clamp(rail.width, 276, 312) : 300) + 'px';
+    el.style.left = clamp(x0, 4, Math.max(4, innerWidth - el.offsetWidth - 4)) + 'px'; el.style.top = clamp(y0, 4, Math.max(4, innerHeight - el.offsetHeight - 4)) + 'px';
+  });
+  movable($('admin'), at => { prefs().adminAt = at; });
+
+  // While the panel is put away, a strip over the chart says what is happening. On a phone this is what you see while you trade the pump.
+  let covers = null; // where the strip lies on the chart, so no label ends up underneath
+  const measure = el => { const a = el.getBoundingClientRect(), b = $('chart-stage').getBoundingClientRect(); covers = [a.left - b.left - 2, 0, a.right - b.left + 2, a.bottom - b.top + 3]; };
+  region('runbar', ['trade'], () => {
+    const el = $('runbar'), x = here(), r = x && running(x.pool), shown = x && (open && !phone.matches || sheet?.name === 'admin'), e = x && !r && result(x.pool), fresh = e && Date.now() - e.done < 8000; $('chart-stage').classList.toggle('picking', picking);
+    el.hidden = !(x && (picking || !shown && (r || fresh))); if (el.hidden) { covers = null; return; }
+    if (picking) { covers = null; return paint(el, html`${icon('target')}<b>Tap the chart where the price should go</b><button class="btn small" data-a="admin-unpick">Cancel</button>`); }
+    if (r) paint(el, html`<i class="ad-fill ${r.phase === 'back' ? (r.up ? 'down' : 'up') : r.phase === 'reset' ? '' : r.up ? 'up' : 'down'}" style="transform:scaleX(${r.done.toFixed(3)})"></i><b>${doing(r)}</b><span>${wait(r.left)}</span><button class="btn small" data-a="admin-stop">Stop</button>`);
+    else paint(el, html`<b>${ended(e)}</b><span>${count(e.sum.trades)} trades</span><button class="btn small" data-a="admin">Panel</button>`);
+    measure(el);
+  });
+
+  return {
+    get open() { return open; }, get picking() { return picking; }, get covers() { return covers; },
+    // Where the pump or dump on screen is heading, for the chart.
+    goal() { const x = here(), r = x && running(x.pool); return r?.to > 0 && r.phase === 'run' ? { price: r.to, name: (r.up ? 'Pump ' : 'Dump ') + times(r.x) } : null; }
+  };
+})();
 
 /* 60-lists.js */
 /* Finding coins: ribbon, side list, Discover, Trenches, search, and the live launch stream. */
@@ -2820,6 +2980,9 @@ const railRows = () => {
   const metric = x => ui.railSort === 'change' ? chg(x) : x[ui.railSort];
   return !ui.railSort || ui.railSort === 'rank' ? list : list.sort((a,b) => (metric(b) ?? -Infinity) - (metric(a) ?? -Infinity));
 };
+// Trades a minute, over the last five or since it launched. A coin everyone is trading right now gets a flame.
+const HOT = 250, rateOf = x => { const t = x.tf?.m5; return t ? ((t.buys || 0) + (t.sells || 0)) / (x.created ? clamp((Date.now() - x.created) / 60000, 1, 5) : 5) : 0; };
+const flame = (x, words) => { const n = rateOf(x); return n >= HOT ? html`<i class="hot" title="${count(n)} trades a minute">${icon('fire')}${words ? (n < 995 ? Math.round(n) : (n / 1000).toFixed(1) + 'K') + '/m' : ''}</i>` : ''; };
 const worthCell = r => r ? html`<div class="vals"><b>${hide(lean(r.value))}</b><small class="${ptone(r.pct)}">${pct(r.pct)}</small></div>` : '';
 region('rail', ['trade'], () => {
   if (phone.matches || !prefs().rail) return; const t = prefs().railTab, l = lists[t === 'new' ? 'fresh' : 'trending'] || {}, rows = railRows(), k = winKey();
@@ -2832,7 +2995,7 @@ region('rail', ['trade'], () => {
   paint($('rail-list'), rows.length ? rows.map(x=>html`<div class="rrow ${x.pool===now.pool?'sel':''}" data-k="${x.pool}" data-row="${x.pool}">
     <a class="cover" href="#t-${x.pool}" data-a="coin" data-p="${x.pool}" aria-label="Open ${ticker(x)}"></a>
     ${coinPic(x,36,x.curve?.progress)}
-    <div class="who"><b>${ticker(x)}</b><small>${x.created ? ago(x.created) : venue(x)} ${isWatched(x)?icon('star-on'):''}</small></div>
+    <div class="who"><b>${ticker(x)}</b><small>${x.created ? ago(x.created) : venue(x)} ${isWatched(x)?icon('star-on'):''}${flame(x, true)}</small></div>
     ${railTrend(x,k)}
     ${worthCell(t === 'held' && engine.ride(x.pool, x.mint)) || html`<div class="vals"><b>${capOf(x)}</b><small class="${ptone(chg(x,k))}">${pct(chg(x,k),2)}</small></div>`}${zap(x)}</div>`) : t === 'watch' ? nothing('Nothing watched yet', 'Press the star on any coin to keep it here.') : t === 'held' ? nothing('No open positions', 'Coins you buy show up here.') : l.data?.length ? nothing('No matches', 'Change the market filters to see more coins.',html`<button class="btn" data-a="filter" data-v="rail">Filters</button>`) : l.error ? nothing('List unavailable', l.error, html`<button class="btn small" data-a="again">Try again</button>`) : bones(9));
 });
@@ -2843,7 +3006,7 @@ act.again = () => { for (const t of tasks) t.next = 0; beat(); };
 const MODES = [['trending', 'Trending'], ['top', 'Top volume'], ['new', 'New'], ['boosted', 'Boosted'], ['watch', 'Watchlist']];
 const loadTrending = () => loadList('trending', () => Net.ask('discover', 'trending', prefs().win)).then(l => { if (!now.pool && l.data?.length && now.view === 'trade') {
     const rows = l.data.map(live).filter(x => !engine.S.hidden[x.mint]);
-    const selected = rows.find(x => x.price && Market.depth(x)?.usd >= 2500 && ![Market.WSOL, Market.USDC, Market.USDT].includes(x.mint)) || rows[0];
+    const selected = (DEMO && rows.slice(0, 14).filter(x => x.price && x.liq >= 1e4 && Date.now() - x.created > 6 * 36e5).sort((a, b) => rateOf(b) - rateOf(a))[0]) || rows.find(x => x.price && Market.depth(x)?.usd >= 2500 && ![Market.WSOL, Market.USDC, Market.USDT].includes(x.mint)) || rows[0];
     if (selected) openCoin(selected, true);
   } else if (l.error) offerPractice(); return l; });
 const loadFresh = () => loadList('fresh', () => Net.ask('discover', 'new', '1h'));
@@ -2862,9 +3025,9 @@ region('discover', ['discover'], () => {
   const foot = html`<p class="source">${l.source ? (DEMO ? modeText(l.source, 'Solis') : l.source) + ', read ' + ago(l.at) + ' ago. ' : ''}${dropped ? dropped + ' coin' + (dropped > 1 ? 's' : '') + ' left out by your filters or hidden. ' : ''}${l.error && l.data ? 'Latest refresh failed: ' + l.error + '. ' : ''}${D.mode === 'boosted' && !D.meta ? 'Boosts are paid promotion, not a quality signal.' : ''}</p>`;
   if (!rows.length) return paint($('dc-list'), watching ? nothing('Your watchlist is empty', 'Press the star on any coin and it will be waiting here.') : l.data ? nothing('No coins match', 'Loosen the filters to see more.', html`<button class="btn" data-a="filter" data-v="discover">Edit filters</button>`) : l.error ? nothing('This list is unavailable', l.error, html`<button class="btn" data-a="again">Try again</button>`) : bones(12));
   if (phone.matches) return paint($('dc-list'), html`<div class="cards">${rows.map(x => coinRow(x, k))}</div>${foot}`);
-  paint($('dc-list'), html`<table class="tbl big"><thead><tr><th>Coin</th><th style="text-align:left">Evidence</th>${COLS.map(([c, n]) => html`<th aria-sort="${D.sort?.key === c ? (D.sort.dir > 0 ? 'descending' : 'ascending') : 'none'}"><button data-a="sort" data-v="${c}" class="${D.sort?.key === c ? 'on' : ''}">${n}${D.sort?.key === c ? icon(D.sort.dir > 0 ? 'down' : 'up') : ''}</button></th>`)}<th><span class="sr">Actions</span></th></tr></thead><tbody>${rows.map(x => { const t = x.tf?.[k] || {}, n = (t.buys || 0) + (t.sells || 0); return html`<tr data-k="${x.pool}" data-row="${x.pool}"><td><div class="who">${starBtn(x)}${coinPic(x, 34, x.curve?.progress)}<div><a class="cover" href="#t-${x.pool}" data-a="coin" data-p="${x.pool}"><b>${ticker(x)}</b></a> <span class="mute">${coinName(x)}</span><br><small>${ago(x.created)}, ${venue(x)}${x.boosts ? html` <span class="amber">boosted</span>` : ''}</small></div></div></td><td style="text-align:left">${litmus(x)}</td><td><b>${capOf(x)}</b></td>${['m5', 'h1', 'h6', 'h24'].map(c => html`<td class="${ptone(chg(x, c))}">${pct(chg(x, c))}</td>`)}<td>${x.stage === 'curve' ? html`<span class="mute">Curve</span>` : money(x.liq)}</td><td>${money(t.vol)}</td><td><div class="tx">${count(n)}<div class="split"><i style="width:${n ? (t.buys / n * 100).toFixed(0) : 50}%"></i><i></i></div></div></td><td>${count(holdersOf(x))}</td><td>${zap(x)}</td></tr>`; })}</tbody></table>${foot}`);
+  paint($('dc-list'), html`<table class="tbl big"><thead><tr><th>Coin</th><th style="text-align:left">Evidence</th>${COLS.map(([c, n]) => html`<th aria-sort="${D.sort?.key === c ? (D.sort.dir > 0 ? 'descending' : 'ascending') : 'none'}"><button data-a="sort" data-v="${c}" class="${D.sort?.key === c ? 'on' : ''}">${n}${D.sort?.key === c ? icon(D.sort.dir > 0 ? 'down' : 'up') : ''}</button></th>`)}<th><span class="sr">Actions</span></th></tr></thead><tbody>${rows.map(x => { const t = x.tf?.[k] || {}, n = (t.buys || 0) + (t.sells || 0); return html`<tr data-k="${x.pool}" data-row="${x.pool}"><td><div class="who">${starBtn(x)}${coinPic(x, 34, x.curve?.progress)}<div><a class="cover" href="#t-${x.pool}" data-a="coin" data-p="${x.pool}"><b>${ticker(x)}</b></a> <span class="mute">${coinName(x)}</span> ${flame(x, true)}<br><small>${ago(x.created)}, ${venue(x)}${x.boosts ? html` <span class="amber">boosted</span>` : ''}</small></div></div></td><td style="text-align:left">${litmus(x)}</td><td><b>${capOf(x)}</b></td>${['m5', 'h1', 'h6', 'h24'].map(c => html`<td class="${ptone(chg(x, c))}">${pct(chg(x, c))}</td>`)}<td>${x.stage === 'curve' ? html`<span class="mute">Curve</span>` : money(x.liq)}</td><td>${money(t.vol)}</td><td><div class="tx">${count(n)}<div class="split"><i style="width:${n ? (t.buys / n * 100).toFixed(0) : 50}%"></i><i></i></div></div></td><td>${count(holdersOf(x))}</td><td>${zap(x)}</td></tr>`; })}</tbody></table>${foot}`);
 });
-const coinRow = (x, k) => html`<div class="crow" data-k="${x.pool}" data-row="${x.pool}"><a class="cover" href="#t-${x.pool}" data-a="coin" data-p="${x.pool}" aria-label="Open ${ticker(x)}"></a>${coinPic(x, 42, x.curve?.progress)}<div class="who"><b>${ticker(x)}</b><small>${x.created ? ago(x.created) : venue(x)} · ${money(x.tf?.[k]?.vol)} vol</small></div>${railTrend(x, k)}<div class="vals"><b>${capOf(x)}</b><small class="${ptone(chg(x, k))}">${pct(chg(x, k))}</small></div>${zap(x)}</div>`;
+const coinRow = (x, k) => html`<div class="crow" data-k="${x.pool}" data-row="${x.pool}"><a class="cover" href="#t-${x.pool}" data-a="coin" data-p="${x.pool}" aria-label="Open ${ticker(x)}"></a>${coinPic(x, 42, x.curve?.progress)}<div class="who"><b>${ticker(x)}${flame(x)}</b><small>${x.created ? ago(x.created) : venue(x)} · ${money(x.tf?.[k]?.vol)} vol</small></div>${railTrend(x, k)}<div class="vals"><b>${capOf(x)}</b><small class="${ptone(chg(x, k))}">${pct(chg(x, k))}</small></div>${zap(x)}</div>`;
 Object.assign(act, { mode: el => { D.mode = el.dataset.v; D.meta = null; D.sort = null; redraw(); loadDiscover(); }, meta: el => { D.meta = D.meta === el.dataset.v ? null : el.dataset.v; redraw(); loadDiscover(); }, sort: el => { const k = el.dataset.v; D.sort = D.sort?.key !== k ? { key: k, dir: 1 } : D.sort.dir === 1 ? { key: k, dir: -1 } : null; redraw('discover'); } });
 
 /* ---------- Trenches ---------- */
@@ -2877,10 +3040,10 @@ function laneRows(name) {
   if (name === 'stretch') rows = [...rows, ...(lists.trenches?.data?.fresh || []).map(live).filter(x => !seen.has(x.mint) && x.curve?.progress >= .5 && passes(x, filterOf(name)))].sort((a, b) => (b.curve?.progress || 0) - (a.curve?.progress || 0)); else if (name === 'fresh') rows = rows.filter(x => !(x.curve?.progress >= .5));
   return rows.slice(0, 40);
 }
-const launchCard = x => { const j = factsOf(x).jup || {}, w = x.tf?.h24 || {}, stat = (ic, v, warn, title) => html`<span class="${warn ? 'amber' : ''}" title="${title}">${icon(ic)}${v}</span>`; return html`<article class="lcard" data-k="${x.pool}" data-row="${x.pool}"><a class="cover" href="#t-${x.pool}" data-a="coin" data-p="${x.pool}" aria-label="Open ${ticker(x)}"></a>${coinPic(x, 48, x.curve?.progress)}<div class="lc-main"><div><b>${ticker(x)}</b> <span class="mute">${coinName(x)}</span></div><div class="lc-line"><span class="age">${ago(x.created)}</span><span class="over">${linkIcons(x)}</span>${litmus(x)}</div><div class="lc-line stats">${stat('users', count(j.holders), false, 'Holders')}${stat('crown', num(j.top10) ? j.top10.toFixed(0) + '%' : DASH, j.top10 > 35, 'Held by the top 10')}${stat('chef', num(j.dev) ? j.dev.toFixed(j.dev < 10 ? 1 : 0) + '%' : DASH, j.dev > 10, 'Held by the creator')}</div></div><div class="lc-end"><b>${capOf(x)}</b><small>Vol ${money(w.vol)}</small>${x.stage === 'curve' ? html`<small>${x.curve ? (x.curve.progress * 100).toFixed(0) + '% sold' : 'On curve'}</small>` : html`<small class="${ptone(chg(x, 'h1'))}">${pct(chg(x, 'h1'))}</small>`}</div>${zap(x)}</article>`; };
+const launchCard = x => { const j = factsOf(x).jup || {}, w = x.tf?.h24 || {}, stat = (ic, v, warn, title) => html`<span class="${warn ? 'amber' : ''}" title="${title}">${icon(ic)}${v}</span>`; return html`<article class="lcard" data-k="${x.pool}" data-row="${x.pool}"><a class="cover" href="#t-${x.pool}" data-a="coin" data-p="${x.pool}" aria-label="Open ${ticker(x)}"></a>${coinPic(x, 48, x.curve?.progress)}<div class="lc-main"><div><b>${ticker(x)}</b> <span class="mute">${coinName(x)}</span></div><div class="lc-line"><span class="age">${ago(x.created)}</span>${flame(x, !phone.matches)}<span class="over">${linkIcons(x)}</span>${litmus(x)}</div><div class="lc-line stats">${stat('users', count(j.holders), false, 'Holders')}${stat('crown', num(j.top10) ? j.top10.toFixed(0) + '%' : DASH, j.top10 > 35, 'Held by the top 10')}${stat('chef', num(j.dev) ? j.dev.toFixed(j.dev < 10 ? 1 : 0) + '%' : DASH, j.dev > 10, 'Held by the creator')}</div></div><div class="lc-end"><b>${capOf(x)}</b><small>Vol ${money(w.vol)}</small>${x.stage === 'curve' ? html`<small>${x.curve ? (x.curve.progress * 100).toFixed(0) + '% sold' : 'On curve'}</small>` : html`<small class="${ptone(chg(x, 'h1'))}">${pct(chg(x, 'h1'))}</small>`}</div>${zap(x)}</article>`; };
 region('trenches', ['trenches'], () => {
   const l = lists.trenches || {}, small = phone.matches;
-  paint($('tr-bar'), html`<div class="page-head"><h1 class="desk">Trenches</h1>${small ? html`<div class="seg">${LANES.map(([v, n]) => html`<button data-a="lane" data-v="${v}" class="${L3.lane === v ? 'on' : ''}">${n}</button>`)}</div>` : html`<small class="mute inline">${Stream.on ? html`<i class="lamp"></i> New launches stream in live` : l.source ? 'Refreshes every 30 seconds' : ''}</small>`}<span class="gap"></span>${small ? quickChip() : quickField()}${small ? html`<button class="btn" data-a="filter" data-v="${L3.lane}" aria-label="Filters">${icon('filter')}${filterCount(filterOf(L3.lane)) || ''}</button>` : ''}</div>`);
+  paint($('tr-bar'), html`<div class="page-head"><h1 class="desk">Trenches</h1>${small ? html`<div class="seg">${LANES.map(([v, n]) => html`<button data-a="lane" data-v="${v}" class="${L3.lane === v ? 'on' : ''}">${n}</button>`)}</div>` : html`<small class="mute inline">${Stream.on ? html`<i class="lamp"></i> New launches stream in live` : l.source ? (DEMO ? 'Updates live' : 'Refreshes every 30 seconds') : ''}</small>`}<span class="gap"></span>${small ? quickChip() : quickField()}${small ? html`<button class="btn" data-a="filter" data-v="${L3.lane}" aria-label="Filters">${icon('filter')}${filterCount(filterOf(L3.lane)) || ''}</button>` : ''}</div>`);
   paint($('tr-lanes'), LANES.filter(([v]) => !small || v === L3.lane).map(([v, n, about]) => { const rows = laneRows(v), f = filterCount(filterOf(v)); return html`<section class="lane" data-k="${v}" data-lane="${v}">${small ? '' : html`<header><h2>${n}</h2><small>${L3.frozen[v] ? 'Paused while you point here' : about}</small><span class="gap"></span><button class="ghost ${f ? 'on' : ''}" data-a="filter" data-v="${v}" aria-label="Filter ${n}">${icon('filter')}</button></header>`}<div class="lane-list">${rows.length ? rows.map(launchCard) : l.data ? nothing('Nothing here right now', f ? 'Your filters may be hiding coins.' : 'New coins will drop in as they appear.') : l.error ? nothing('Launch feeds are unavailable', l.error, html`<button class="btn small" data-a="again">Try again</button>`) : bones(7)}</div></section>`; }));
 });
 act.lane = el => { L3.lane = el.dataset.v; redraw('trenches'); scrollTo(0, 0); };
@@ -2920,7 +3083,7 @@ const Stream = (() => {
 
 /* ---------- search ---------- */
 const P5 = { q: '', hits: null, at: 0, busy: false, error: null, pick: 0 };
-const COMMANDS = () => [['Go to Trenches', 'rocket', () => go('trenches')], ['Go to Discover', 'compass', () => go('discover')], ['Go to Portfolio', 'pie', () => go('portfolio')], ['Go to Activity', 'receipt', () => go('activity')], ['Look up public activity', 'binoculars', () => go('trackers')], ['Preferences', 'tune', () => go('prefs')], ...(phone.matches ? [] : [[prefs().instant ? 'Put instant trade back in the side column' : 'Float instant trade over the chart', 'bolt', act.instant]]), [(prefs().exits.on ? 'Turn off' : 'Turn on') + ' auto TP/SL', 'shield', act['exits-flip']], ['How to read the trading screen', 'info', () => act.guide()], [(prefs().sound ? 'Mute' : 'Unmute') + ' sounds', 'sound', act.sound], ...(phone.matches ? [] : [['Keyboard shortcuts', 'keys', act.keys]]), ['Download a backup', 'save', () => act.backup()]];
+const COMMANDS = () => [['Go to Trenches', 'rocket', () => go('trenches')], ['Go to Discover', 'compass', () => go('discover')], ['Go to Portfolio', 'pie', () => go('portfolio')], ['Go to Activity', 'receipt', () => go('activity')], ['Look up public activity', 'binoculars', () => go('trackers')], ['Preferences', 'tune', () => go('prefs')], ...(phone.matches ? [] : [[prefs().instant ? 'Put instant trade back in the side column' : 'Float instant trade over the chart', 'bolt', act.instant]]), ['Admin panel: pump or dump a chart', 'rocket', () => act.admin()], [(prefs().exits.on ? 'Turn off' : 'Turn on') + ' auto TP/SL', 'shield', act['exits-flip']], ['How to read the trading screen', 'info', () => act.guide()], [(prefs().sound ? 'Mute' : 'Unmute') + ' sounds', 'sound', act.sound], ...(phone.matches ? [] : [['Keyboard shortcuts', 'keys', act.keys]]), ['Download a backup', 'save', () => act.backup()]];
 const paletteRows = () => { const q = P5.q.trim().toLowerCase(); if (!q) return [...engine.S.recent.map(x => ({ coin: live(x) })), ...COMMANDS().slice(0, 4).map(c => ({ cmd: c }))]; return [...(P5.hits || []).slice(0, 24).map(x => ({ coin: live(x) })), ...COMMANDS().filter(c => c[0].toLowerCase().includes(q)).map(c => ({ cmd: c }))]; };
 act.find = () => { closeSheet(); Object.assign(P5, { q: '', hits: null, error: null, pick: 0 }); drawPalette(); const d = $('palette'); if (!d.open) d.showModal(); $('pal-q').value = ''; $('pal-q').focus(); };
 const closePalette = () => { if ($('palette').open) $('palette').close(); };
@@ -3162,7 +3325,7 @@ region('prefs', ['prefs'], () => {
     <section><h2>Data</h2>${STANDALONE ? '' : opt('Ask providers from this browser', 'Candles, trades and lists come faster and avoid the shared server\'s rate limit. Providers will see your IP address.', toggle('direct', p.direct))}${opt('Live launch stream', 'PumpPortal announces new coins the moment they appear.', toggle('stream', p.stream))}${opt('Backup', display.privacy ? 'Backups contain original coin names, addresses and notes.' : 'Everything lives in this browser. A backup moves it to another device.', html`<div class="row"><button class="btn small" data-a="backup">${icon('save')}Download</button><label class="btn small">${icon('load')}Restore<input type="file" accept="application/json,.json" data-i="restore" class="sr"></label></div>`)}${opt('Start over', 'Clears trades and balance, keeps preferences.', html`<button class="btn small" data-a="start-over">Start over</button>`)}</section>
     ${hidden.length ? html`<section><h2>Hidden coins</h2><div class="tags">${hidden.slice(-40).map(([m, h]) => html`<button class="btn small line" data-a="unhide" data-v="${m}">${ticker({ mint:m, symbol:h.symbol || cut(m) })}${icon('x')}</button>`)}</div></section>` : ''}
     <section><h2>Help</h2>${opt('How to read the trading screen', 'Every line, mark and number in plain words.', html`<button class="btn small" data-a="guide">Open</button>`)}</section>
-    <section><h2>About</h2>${raw(`<svg class="logo" viewBox="0 0 544 158" role="img" aria-label="Solis">${$('logo').innerHTML.replaceAll('sun-fill', 'sun-about')}</svg>`)}<p class="mute">${modeText('Solis is a paper-trading simulator. It cannot connect a wallet, sign anything or move funds.', 'April Fools changes the labels only. Solis cannot move funds.')} Market data comes from DEX Screener, GeckoTerminal, Jupiter, RugCheck, PumpPortal and the Solana RPC, and may be late or missing. Charts are drawn with <a class="link" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView</a> Lightweight Charts. Nothing here is investment advice.</p><small>Version 4.4.0 (b3270de5a5)</small></section></div>`);
+    <section><h2>About</h2>${raw(`<svg class="logo" viewBox="0 0 544 158" role="img" aria-label="Solis">${$('logo').innerHTML.replaceAll('sun-fill', 'sun-about')}</svg>`)}<p class="mute">${modeText('Solis is a paper-trading simulator. It cannot connect a wallet, sign anything or move funds.', 'April Fools changes the labels only. Solis cannot move funds.')} Market data comes from DEX Screener, GeckoTerminal, Jupiter, RugCheck, PumpPortal and the Solana RPC, and may be late or missing. Charts are drawn with <a class="link" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView</a> Lightweight Charts. Nothing here is investment advice.</p><small>Version 4.5.0 (349718427c)</small></section></div>`);
 });
 const setPref = (key, v) => { const p = prefs(); if (key.includes('.')) { const [a, b] = key.split('.'); p[a][b] = v; } else p[key] = v; save(); applyLook(); redraw(); };
 Object.assign(inputs, {
@@ -3187,6 +3350,7 @@ const GUIDE = [
     [html`<i class="key k-lines"></i>`, 'TP and SL', 'Take profit and stop loss: prices where Solis sells for you. Drag a label to move it, press the × to remove it.'],
     [html`<i class="key"><b class="amber">DEV</b></i>`, 'The creator', 'A trade by the wallet that launched the coin. Some apps write DB when it buys and DS when it sells. A creator dumping coins is a warning.'],
     [html`<i class="key k-peak"></i>`, 'ATH', 'All-time high, the highest price the coin has reached, and how far below it you are now.'],
+    [html`<i class="key k-goal"></i>`, 'Purple line', 'Where the admin panel is taking the price. ADMIN on the chart and in the trades list marks a whale you sent.'],
     [html`<i class="key"><b>0:24</b></i>`, 'Timer under the price', 'How long until this candle closes and the next one starts.']]],
   ['money', 'Your money', () => [
     ['', 'Bought', 'Everything you put into this coin, fees included.'], ['', 'Sold', 'Everything you got back so far.'], ['', 'Holding', 'What your coins count for at the price on screen. Selling them all pays less, because your own sale pushes the price down and fees come off.'],
@@ -3196,12 +3360,19 @@ const GUIDE = [
     ['', 'Priority fee and bribe', 'Extra SOL so your order goes through sooner. The bribe goes to whoever builds the block, and some apps call it a Jito tip.'], ['', 'Limit order', 'Waits for a price you pick, then trades at the market price.'], ['', 'P1, P2, P3', 'Three sets of these settings, so you can switch with one tap.']]],
   ['coin', 'The coin', () => [
     ['', 'Market cap (MC)', 'The price times all coins. Meme coins cost tiny fractions of a cent, so traders talk about market cap: from $50K to $500K is a 10x.'], ['', 'Liquidity', 'The money in the pool you trade against. The less there is, the harder every trade moves the price, and the harder it is to get out.'],
-    ['', 'Launch curve', 'New coins on Pump.fun start on a curve. Once it is sold out, the coin graduates to a normal pool.'], ['', 'Top 10 and creator holdings', 'If a few wallets hold most of the coins, they can crash the price at any moment. The risk checks show this.']]]
+    [html`<i class="hot">${icon('fire')}620/m</i>`, 'Flame', 'Everyone is trading this coin right now: 620 trades a minute. Its chart moves faster, up and down.'],
+    ['', 'Launch curve', 'New coins on Pump.fun start on a curve. Once it is sold out, the coin graduates to a normal pool.'], ['', 'Top 10 and creator holdings', 'If a few wallets hold most of the coins, they can crash the price at any moment. The risk checks show this.']]],
+  ['admin', 'Admin panel', () => [
+    ['', 'What it does', 'Pumps or dumps a coin in the ' + modeText('demo', 'Solis') + ' market, so you can see what that does to the chart and to your position. Real coins cannot be moved from here.'],
+    ['', 'Pump and Dump', 'One tap starts it. Under each button is the ' + (prefs().unit === 'cap' ? 'market cap' : 'price') + ' it ends at. You can also type an exact target, or press On chart and tap the spot where the price should go.'],
+    ['', 'Speed', 'How long the move takes. Watch a fast one on the 1s or 5s candles.'], ['', 'Then it', 'Stays keeps the new price, and the market trades on from there. Drifts back gives it back slowly. Snaps back is a pump and dump: it comes straight down again.'],
+    ['', 'Whale buys, whale sells', 'One big order. Under each amount is what it does to the price: the same money moves a small coin much further than a big one.'], ['', 'Crowd', 'How many people trade the coin, from almost nobody to more than a thousand trades a minute.'],
+    ['', 'Back to normal', 'Brings the coin back to where it would have been without you.']]]
 ];
 let guideAt = 'chart';
 act.guide = el => { if (el?.dataset?.v) guideAt = el.dataset.v; openSheet('guide', () => sheetFrame('How to read the trading screen', html`<div class="seg guide-tabs">${GUIDE.map(([v, name]) => html`<button data-a="guide-tab" data-v="${v}" class="${guideAt === v ? 'on' : ''}">${name}</button>`)}</div>
   <dl class="guide">${GUIDE.find(g => g[0] === guideAt)[2]().map(([look, name, text]) => html`<div data-k="${guideAt + name}"><dt>${look}${name}</dt><dd>${text}</dd></div>`)}</dl><p class="mute">${modeText('Everything here is paper money, and nobody else reacts to your trades. With real money a failed order still costs its priority fee, bots can trade ahead of you, and some coins cannot be sold at all.', 'Your orders only affect the chart on this device.')}</p>`)); };
-act['guide-tab'] = el => { guideAt = el.dataset.v; drawSheet(); $('sheet-in').querySelector('.sheet-body').scrollTop = 0; };
+act['guide-tab'] = el => { guideAt = el.dataset.v; drawSheet(); el.scrollIntoView({ inline: 'center', block: 'nearest' }); $('sheet-in').querySelector('.sheet-body').scrollTop = 0; };
 
 /* 85-display-controls.js */
 /* Display controls are also available from the market picker on small screens. */
@@ -3313,16 +3484,16 @@ region('banner', null, () => {
 addEventListener('online', () => { for (const t of tasks) t.next = 0; redraw(); beat(); }); addEventListener('offline', () => redraw());
 
 /* ---------- keyboard ---------- */
-const KEYS = [['/', 'Search for a coin'], ['1 to 7', 'Switch screens'], ['B or S', 'Buy or sell side of the ticket'], ['J and K', 'Next or previous coin in the list'], ['[ and ]', 'Shorter or longer candles'], ['L', 'Watch this coin'], ['M', 'Market cap or price'], ['F', 'Full screen chart'], ['P', 'Next order preset'], ['I', 'Float instant trade over the chart'], ['Q W E R', 'Instant buy, amounts 1 to 4', 1], ['A S D F', 'Instant sell, amounts 1 to 4', 1], ['Z', 'Sell initials: get back what you put in', 1], ['?', 'Show this list']];
+const KEYS = [['/', 'Search for a coin'], ['1 to 7', 'Switch screens'], ['B or S', 'Buy or sell side of the ticket'], ['J and K', 'Next or previous coin in the list'], ['[ and ]', 'Shorter or longer candles'], ['L', 'Watch this coin'], ['M', 'Market cap or price'], ['F', 'Full screen chart'], ['P', 'Next order preset'], ['I', 'Float instant trade over the chart'], ['U', 'Admin panel: pump or dump the chart'], ['Q W E R', 'Instant buy, amounts 1 to 4', 1], ['A S D F', 'Instant sell, amounts 1 to 4', 1], ['Z', 'Sell initials: get back what you put in', 1], ['?', 'Show this list']];
 act.keys = () => openSheet('keys', () => sheetFrame('Keyboard shortcuts', html`<div class="keys">${KEYS.map(([k, d, armed]) => html`<div class="kv"><span>${d}${armed ? html`<small>Only while instant trade floats over the chart</small>` : ''}</span><span>${k.split(' ').map(w => /^(to|or|and)$/.test(w) ? w + ' ' : html`<kbd>${w}</kbd> `)}</span></div>`)}</div>${prefs().hotkeys ? '' : html`<p class="why">Shortcuts are switched off in Preferences.</p>`}`));
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return act.find(); }
-  if (e.key === 'Escape') { if (!$('menu').hidden) return closeMenu(); if ($('chart-box').classList.contains('full') && !document.querySelector('dialog[open]')) act['chart-full'](); return; }
+  if (e.key === 'Escape') { if (!$('menu').hidden) return closeMenu(); if (document.querySelector('dialog[open]')) return; if (Admin.picking) return act['admin-unpick'](); if ($('chart-box').classList.contains('full')) return act['chart-full'](); if (Admin.open) act.admin(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !prefs().hotkeys || phone.matches || document.querySelector('dialog[open]') || e.target.closest('input,textarea,select,[contenteditable]')) return;
   const k = e.key.toLowerCase(), trade = now.view === 'trade', x = trade && current(), run = f => { e.preventDefault(); f(); };
   if (k === '/') return run(act.find); if (k === '?') return run(act.keys); const n = Number(k); if (n >= 1 && n <= 7) return run(() => go(VIEWS[n - 1]));
   if (trade && x && prefs().instant && !Chart.replaying) { const b = 'qwer'.indexOf(k), s = 'asdf'.indexOf(k); if (b >= 0) return run(() => act['instant-buy']({ dataset: { v: amounts()[b] } })); if (s >= 0) return run(() => act['instant-sell']({ dataset: { v: prefs().sells[s] } })); if (k === 'z') return run(() => act.initials({ dataset: { p: x.pool } })); }
-  if (k === 'i') return run(act.instant); if (k === 'p') return run(() => act.preset({ dataset: { v: (prefs().preset + 1) % 3 } })); if (!trade) return;
+  if (k === 'i') return run(act.instant); if (k === 'u') return run(act.admin); if (k === 'p') return run(() => act.preset({ dataset: { v: (prefs().preset + 1) % 3 } })); if (!trade) return;
   if (k === 'b' || k === 's') return run(() => { act.side({ dataset: { v: k === 'b' ? 'buy' : 'sell' } }); setTimeout(() => $('t-amount')?.select(), 20); }); if (k === 'l' && x) return run(() => act.watch({ dataset: { p: x.pool } })); if (k === 'm') return run(act.unit); if (k === 'f') return run(act['chart-full']);
   if (k === '[' || k === ']') return run(() => { const f = Object.keys(SIZES), i = f.indexOf(frameNow()) + (k === ']' ? 1 : -1); if (f[i]) act.frame({ dataset: { v: f[i] } }); });
   if (k === 'j' || k === 'k') return run(() => { const l = railRows(), i = l.findIndex(r => r.pool === now.pool), t = l[(i + (k === 'j' ? 1 : -1) + l.length) % l.length]; if (t) { openCoin(t); $('rail-list').querySelector(`[data-k="${t.pool}"]`)?.scrollIntoView({ block: 'nearest' }); } });
@@ -3343,15 +3514,17 @@ act.install = async () => { if (installer) { installer.prompt(); installer = nul
 /* ---------- refresh jobs ---------- */
 const view = (...v) => v.includes(now.view), jobs = (seconds, views, when, run) => Object.assign(every(seconds, () => view(...views) && when(), run), { view: true });
 const rowsOnScreen = () => (view('trade') && !phone.matches ? railRows() : view('discover') ? discoverRows().rows : view('trenches') ? LANES.flatMap(l => laneRows(l[0]).slice(0, 22)) : view('portfolio') && phone.matches ? (lists.trending?.data || []).slice(0, 6) : []).slice(0, 60);
-every(4, () => mustWatch().length > 0, () => refreshQuotes(mustWatch()), true);
+every(DEMO ? 1 : 4, () => mustWatch().length > 0, () => DEMO ? readDemo(mustWatch()) : refreshQuotes(mustWatch()), true);
 jobs(DEMO ? 4 : 2, ['trade'], () => !!now.pool, () => refreshQuotes([{ pool: now.pool, mint: current()?.mint }], false, 'pulse')); // the coin on screen, as often as its provider allows
-every(9, () => rowsOnScreen().length + Object.keys(engine.S.watch).length > 0, () => refreshQuotes([...(phone.matches ? [] : Object.values(engine.S.watch)), ...rowsOnScreen()].map(idOf)));
+every(DEMO ? 1.5 : 9, () => rowsOnScreen().length + Object.keys(engine.S.watch).length > 0, () => (DEMO ? readDemo : refreshQuotes)([...(phone.matches ? [] : Object.values(engine.S.watch)), ...rowsOnScreen()].map(idOf)));
 every(30, () => true, async () => { const r = await Net.ask('sol'); Object.assign(sol, r.data, { at: r.at }); redraw(); });
-jobs(48, ['trade', 'discover', 'portfolio'], () => view('discover') ? D.mode === 'trending' && !D.meta : true, loadTrending);
-jobs(20, ['trade', 'discover'], () => view('trade') ? prefs().railTab === 'new' : D.mode === 'new' && !D.meta, loadFresh);
-jobs(40, ['discover'], () => !!D.meta || D.mode === 'top' || D.mode === 'boosted', loadDiscover);
+// A list never reshuffles under the pointer.
+const aimed = () => canHover.matches && !!document.querySelector('#rail-list:hover, #dc-list:hover');
+jobs(DEMO ? 15 : 48, ['trade', 'discover', 'portfolio'], () => !(DEMO && aimed()) && (view('discover') ? D.mode === 'trending' && !D.meta : true), loadTrending);
+jobs(DEMO ? 8 : 20, ['trade', 'discover'], () => !(DEMO && aimed()) && (view('trade') ? prefs().railTab === 'new' : D.mode === 'new' && !D.meta), loadFresh);
+jobs(DEMO ? 15 : 40, ['discover'], () => !(DEMO && aimed()) && (!!D.meta || D.mode === 'top' || D.mode === 'boosted'), loadDiscover);
 jobs(150, ['discover'], () => true, () => loadList('metas', () => Net.ask('metas')));
-jobs(30, ['trenches'], () => true, loadTrenches);
+jobs(DEMO ? 6 : 30, ['trenches'], () => true, loadTrenches);
 jobs(3, ['trade'], () => !!now.pool, loadTape);
 jobs(1, ['trade'], () => !!now.pool, () => { Chart.retry(); Chart.live(); Chart.tick(); if (Math.abs(engine.pushAt(now.pool)) >= .001) redraw(...priced()); }); // opens the next candle on time, and your own push fades a little every second
 jobs(50, ['trade'], () => !!now.pool, () => Chart.load(true));

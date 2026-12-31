@@ -5,7 +5,7 @@
  * quote every couple of seconds. Nothing here is made up. If nobody traded, nothing moves. */
 
 const Feed = (() => {
-  const KEEP = 1800, books = new Map(); // pool -> { steps, seen, last }
+  const KEEP = DEMO ? 5000 : 1800, books = new Map(); // pool -> { steps, seen, last }
   function bookOf(pool) {
     let b = books.get(pool); if (b) return b;
     // Prices this page already saw for the coin, on a list for instance, are the start of its history.
@@ -30,17 +30,24 @@ const Feed = (() => {
   function since(pool, ms) { const l = pool ? bookOf(pool).steps : []; let lo = 0, hi = l.length; while (lo < hi) { const m = (lo + hi) >> 1; if (l[m].t < ms) lo = m + 1; else hi = m; } return lo ? l.slice(lo) : l; }
 
   /* ---------- demo ---------- */
-  let ticker = null, drawn = 0, listed = 0; const sim = () => DEMO && window.SolisPractice, heard = new Map(); // pool -> time of the last trade read from the simulator
-  const named = (pool, list) => list.map(x => ({ id: pool.slice(0, 5) + x.k, at: x.at, side: x.side, usd: x.usd, price: x.price, tokens: x.tokens, wallet: x.wallet }));
+  // On a phone the trades are below the chart, behind the buy buttons until you scroll down. Rows nobody can see are not drawn.
+  const tapeSeen = () => {
+    const r = $('dock-body').getBoundingClientRect(), bar = phone.matches && !$('trade-bar').hidden ? $('trade-bar').getBoundingClientRect() : null;
+    return r.bottom > 0 && r.top < (bar && bar.width > innerWidth * .7 ? bar.top : innerHeight);
+  };
+  let ticker = null, drawn = 0; const sim = () => DEMO && window.SolisPractice, heard = new Map(); // pool -> time of the last trade read from the simulator
+  const named = (pool, list) => list.map(x => ({ id: pool.slice(0, 5) + x.k, at: x.at, side: x.side, usd: x.usd, price: x.price, tokens: x.tokens, wallet: x.wallet, sent: x.sent }));
   function play() {
     const pool = now.pool; if (!sim() || !pool || document.hidden || now.view !== 'trade') return;
-    const t = Date.now(), had = tapes.get(pool), fresh = named(pool, window.SolisPractice.trades(pool, Math.max(heard.get(pool) || 0, t - 6 * 60000))); if (!fresh.length && had) return;
-    if (fresh.length) heard.set(pool, fresh.at(-1).at); trades(pool, fresh); tapes.set(pool, { data: merge(fresh.reverse(), had?.data), at: t, error: null });
+    const t = Date.now(), due = t - drawn > 320, seen = due && tapeSeen(), had = tapes.get(pool), fresh = named(pool, window.SolisPractice.trades(pool, Math.max(heard.get(pool) || 0, t - 6 * 60000))); if (!fresh.length && had) return;
+    if (fresh.length) heard.set(pool, fresh.at(-1).at); trades(pool, fresh); tapes.set(pool, { data: stitch(fresh.reverse(), had?.data), at: t, error: null });
     const x = window.SolisPractice.quote(pool); if (x) { ingest(x, x.at); if (leader && engine.tick(pool)) { save(); redraw(); } }
-    chartLive(); if (t - drawn > 320) { drawn = t; redraw(...priced()); } if (t - listed > 800) { listed = t; redraw('dock'); }
+    chartLive(); if (due) { drawn = t; redraw(...priced(), ...(seen ? ['dock'] : [])); }
   }
-  // Called whenever the screen or the coin changes.
-  function sync() { if (sim() && now.view === 'trade') { ticker = ticker || setInterval(play, 170); play(); } else if (ticker) { clearInterval(ticker); ticker = null; } }
+  // Called whenever the screen or the coin changes. A page opened straight on a coin gets here before the simulator has loaded, so then
+  // it waits. It used to give up, and the chart stood still until another coin was opened.
+  const stop = () => { clearInterval(ticker); ticker = null; };
+  function sync() { if (DEMO && !sim()) return void practiceReady.then(ok => { if (ok && sim()) sync(); }); if (sim() && now.view === 'trade') { ticker = ticker || setInterval(play, 170); play(); } else if (ticker) stop(); }
 
   /* ---------- launch curve stream ---------- */
   // One real trade, the moment PumpPortal reports it. The reserves it carries are the exact price after the trade.
@@ -54,5 +61,5 @@ const Feed = (() => {
     chartLive(); redraw(...priced(), 'dock');
   }
 
-  return { trades, quote, since, sync, told, get running() { return !!ticker; } };
+  return { trades, quote, since, sync, stop, told, get running() { return !!ticker; } };
 })();

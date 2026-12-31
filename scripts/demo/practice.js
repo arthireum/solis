@@ -14,6 +14,11 @@ const simulation = (() => {
   //__local_api__
 })();
 const known = (pool, run, none) => { const c = mock.byPool(pool); return c ? run(c) : none; };
+// What the admin panel did to each coin. It is kept, so a chart you pumped still looks pumped after a reload and in your other tabs.
+const RUNS = 'solis-practice-runs';
+const readRuns = () => { try { const x = JSON.parse(localStorage.getItem(RUNS)); return x && typeof x === 'object' ? x : {}; } catch { return {}; } };
+mock.load(readRuns());
+window.addEventListener?.('storage', e => { if (e.key === RUNS || e.key === null) mock.load(readRuns()); });
 window.SolisPractice = {
   identity: mock.identity,
   async request(path, opts) {
@@ -21,12 +26,22 @@ window.SolisPractice = {
     return simulation.fetch(new Request('https://practice.invalid' + path, opts), {});
   },
   mini(pool) {
-    const end = Date.now();
-    return known(pool, c => Array.from({length: 45}, (_, i) => mock.priceAt(c, end - (44 - i) * 76000)).filter(p => p > 0), []);
+    const step = 76000, end = Math.floor(Date.now() / step) * step; // fixed moments, so the little line moves along instead of wobbling
+    return known(pool, c => Array.from({length: 45}, (_, i) => mock.priceAt(c, end - (44 - i) * step)).filter(p => p > 0), []);
   },
   // The open coin reads the simulator directly, so its chart can follow every trade instead of waiting for the next request.
   quote: pool => known(pool, c => ({...Market.fromDex(mock.pair(c)), at: Date.now()}), null),
   creator: (pool, since) => known(pool, c => mock.creatorTrades(c, since), []),
+  // The admin panel: give a command, ask what it would take, how it is going, and what came of it.
+  send(pool, order) {
+    const done = mock.send(pool, order);
+    if (done) try { localStorage.setItem(RUNS, JSON.stringify(mock.save())); } catch {}
+    return done;
+  },
+  plan: (pool, x) => mock.plan(pool, x),
+  status: pool => mock.status(pool),
+  story: (pool, from) => mock.story(pool, from),
+  sent: (pool, since) => known(pool, c => mock.sent(c, since), []),
   peak: pool => known(pool, c => mock.peak(c), null),
   trades: (pool, since) => known(pool, c => mock.since(c, since), []),
   candles: (pool, seconds, limit, before) => known(pool, c => mock.candles(c, seconds * 1000, limit, before ? before * 1000 : null).reverse(), []),

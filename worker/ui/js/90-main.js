@@ -55,16 +55,16 @@ region('banner', null, () => {
 addEventListener('online', () => { for (const t of tasks) t.next = 0; redraw(); beat(); }); addEventListener('offline', () => redraw());
 
 /* ---------- keyboard ---------- */
-const KEYS = [['/', 'Search for a coin'], ['1 to 7', 'Switch screens'], ['B or S', 'Buy or sell side of the ticket'], ['J and K', 'Next or previous coin in the list'], ['[ and ]', 'Shorter or longer candles'], ['L', 'Watch this coin'], ['M', 'Market cap or price'], ['F', 'Full screen chart'], ['P', 'Next order preset'], ['I', 'Float instant trade over the chart'], ['Q W E R', 'Instant buy, amounts 1 to 4', 1], ['A S D F', 'Instant sell, amounts 1 to 4', 1], ['Z', 'Sell initials: get back what you put in', 1], ['?', 'Show this list']];
+const KEYS = [['/', 'Search for a coin'], ['1 to 7', 'Switch screens'], ['B or S', 'Buy or sell side of the ticket'], ['J and K', 'Next or previous coin in the list'], ['[ and ]', 'Shorter or longer candles'], ['L', 'Watch this coin'], ['M', 'Market cap or price'], ['F', 'Full screen chart'], ['P', 'Next order preset'], ['I', 'Float instant trade over the chart'], ['U', 'Admin panel: pump or dump the chart'], ['Q W E R', 'Instant buy, amounts 1 to 4', 1], ['A S D F', 'Instant sell, amounts 1 to 4', 1], ['Z', 'Sell initials: get back what you put in', 1], ['?', 'Show this list']];
 act.keys = () => openSheet('keys', () => sheetFrame('Keyboard shortcuts', html`<div class="keys">${KEYS.map(([k, d, armed]) => html`<div class="kv"><span>${d}${armed ? html`<small>Only while instant trade floats over the chart</small>` : ''}</span><span>${k.split(' ').map(w => /^(to|or|and)$/.test(w) ? w + ' ' : html`<kbd>${w}</kbd> `)}</span></div>`)}</div>${prefs().hotkeys ? '' : html`<p class="why">Shortcuts are switched off in Preferences.</p>`}`));
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return act.find(); }
-  if (e.key === 'Escape') { if (!$('menu').hidden) return closeMenu(); if ($('chart-box').classList.contains('full') && !document.querySelector('dialog[open]')) act['chart-full'](); return; }
+  if (e.key === 'Escape') { if (!$('menu').hidden) return closeMenu(); if (document.querySelector('dialog[open]')) return; if (Admin.picking) return act['admin-unpick'](); if ($('chart-box').classList.contains('full')) return act['chart-full'](); if (Admin.open) act.admin(); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !prefs().hotkeys || phone.matches || document.querySelector('dialog[open]') || e.target.closest('input,textarea,select,[contenteditable]')) return;
   const k = e.key.toLowerCase(), trade = now.view === 'trade', x = trade && current(), run = f => { e.preventDefault(); f(); };
   if (k === '/') return run(act.find); if (k === '?') return run(act.keys); const n = Number(k); if (n >= 1 && n <= 7) return run(() => go(VIEWS[n - 1]));
   if (trade && x && prefs().instant && !Chart.replaying) { const b = 'qwer'.indexOf(k), s = 'asdf'.indexOf(k); if (b >= 0) return run(() => act['instant-buy']({ dataset: { v: amounts()[b] } })); if (s >= 0) return run(() => act['instant-sell']({ dataset: { v: prefs().sells[s] } })); if (k === 'z') return run(() => act.initials({ dataset: { p: x.pool } })); }
-  if (k === 'i') return run(act.instant); if (k === 'p') return run(() => act.preset({ dataset: { v: (prefs().preset + 1) % 3 } })); if (!trade) return;
+  if (k === 'i') return run(act.instant); if (k === 'u') return run(act.admin); if (k === 'p') return run(() => act.preset({ dataset: { v: (prefs().preset + 1) % 3 } })); if (!trade) return;
   if (k === 'b' || k === 's') return run(() => { act.side({ dataset: { v: k === 'b' ? 'buy' : 'sell' } }); setTimeout(() => $('t-amount')?.select(), 20); }); if (k === 'l' && x) return run(() => act.watch({ dataset: { p: x.pool } })); if (k === 'm') return run(act.unit); if (k === 'f') return run(act['chart-full']);
   if (k === '[' || k === ']') return run(() => { const f = Object.keys(SIZES), i = f.indexOf(frameNow()) + (k === ']' ? 1 : -1); if (f[i]) act.frame({ dataset: { v: f[i] } }); });
   if (k === 'j' || k === 'k') return run(() => { const l = railRows(), i = l.findIndex(r => r.pool === now.pool), t = l[(i + (k === 'j' ? 1 : -1) + l.length) % l.length]; if (t) { openCoin(t); $('rail-list').querySelector(`[data-k="${t.pool}"]`)?.scrollIntoView({ block: 'nearest' }); } });
@@ -85,15 +85,17 @@ act.install = async () => { if (installer) { installer.prompt(); installer = nul
 /* ---------- refresh jobs ---------- */
 const view = (...v) => v.includes(now.view), jobs = (seconds, views, when, run) => Object.assign(every(seconds, () => view(...views) && when(), run), { view: true });
 const rowsOnScreen = () => (view('trade') && !phone.matches ? railRows() : view('discover') ? discoverRows().rows : view('trenches') ? LANES.flatMap(l => laneRows(l[0]).slice(0, 22)) : view('portfolio') && phone.matches ? (lists.trending?.data || []).slice(0, 6) : []).slice(0, 60);
-every(4, () => mustWatch().length > 0, () => refreshQuotes(mustWatch()), true);
+every(DEMO ? 1 : 4, () => mustWatch().length > 0, () => DEMO ? readDemo(mustWatch()) : refreshQuotes(mustWatch()), true);
 jobs(DEMO ? 4 : 2, ['trade'], () => !!now.pool, () => refreshQuotes([{ pool: now.pool, mint: current()?.mint }], false, 'pulse')); // the coin on screen, as often as its provider allows
-every(9, () => rowsOnScreen().length + Object.keys(engine.S.watch).length > 0, () => refreshQuotes([...(phone.matches ? [] : Object.values(engine.S.watch)), ...rowsOnScreen()].map(idOf)));
+every(DEMO ? 1.5 : 9, () => rowsOnScreen().length + Object.keys(engine.S.watch).length > 0, () => (DEMO ? readDemo : refreshQuotes)([...(phone.matches ? [] : Object.values(engine.S.watch)), ...rowsOnScreen()].map(idOf)));
 every(30, () => true, async () => { const r = await Net.ask('sol'); Object.assign(sol, r.data, { at: r.at }); redraw(); });
-jobs(48, ['trade', 'discover', 'portfolio'], () => view('discover') ? D.mode === 'trending' && !D.meta : true, loadTrending);
-jobs(20, ['trade', 'discover'], () => view('trade') ? prefs().railTab === 'new' : D.mode === 'new' && !D.meta, loadFresh);
-jobs(40, ['discover'], () => !!D.meta || D.mode === 'top' || D.mode === 'boosted', loadDiscover);
+// A list never reshuffles under the pointer.
+const aimed = () => canHover.matches && !!document.querySelector('#rail-list:hover, #dc-list:hover');
+jobs(DEMO ? 15 : 48, ['trade', 'discover', 'portfolio'], () => !(DEMO && aimed()) && (view('discover') ? D.mode === 'trending' && !D.meta : true), loadTrending);
+jobs(DEMO ? 8 : 20, ['trade', 'discover'], () => !(DEMO && aimed()) && (view('trade') ? prefs().railTab === 'new' : D.mode === 'new' && !D.meta), loadFresh);
+jobs(DEMO ? 15 : 40, ['discover'], () => !(DEMO && aimed()) && (!!D.meta || D.mode === 'top' || D.mode === 'boosted'), loadDiscover);
 jobs(150, ['discover'], () => true, () => loadList('metas', () => Net.ask('metas')));
-jobs(30, ['trenches'], () => true, loadTrenches);
+jobs(DEMO ? 6 : 30, ['trenches'], () => true, loadTrenches);
 jobs(3, ['trade'], () => !!now.pool, loadTape);
 jobs(1, ['trade'], () => !!now.pool, () => { Chart.retry(); Chart.live(); Chart.tick(); if (Math.abs(engine.pushAt(now.pool)) >= .001) redraw(...priced()); }); // opens the next candle on time, and your own push fades a little every second
 jobs(50, ['trade'], () => !!now.pool, () => Chart.load(true));

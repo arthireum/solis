@@ -104,6 +104,7 @@ const GUIDE = [
     [html`<i class="key k-lines"></i>`, 'TP and SL', 'Take profit and stop loss: prices where Solis sells for you. Drag a label to move it, press the × to remove it.'],
     [html`<i class="key"><b class="amber">DEV</b></i>`, 'The creator', 'A trade by the wallet that launched the coin. Some apps write DB when it buys and DS when it sells. A creator dumping coins is a warning.'],
     [html`<i class="key k-peak"></i>`, 'ATH', 'All-time high, the highest price the coin has reached, and how far below it you are now.'],
+    [html`<i class="key k-goal"></i>`, 'Purple line', 'Where the admin panel is taking the price. ADMIN on the chart and in the trades list marks a whale you sent.'],
     [html`<i class="key"><b>0:24</b></i>`, 'Timer under the price', 'How long until this candle closes and the next one starts.']]],
   ['money', 'Your money', () => [
     ['', 'Bought', 'Everything you put into this coin, fees included.'], ['', 'Sold', 'Everything you got back so far.'], ['', 'Holding', 'What your coins count for at the price on screen. Selling them all pays less, because your own sale pushes the price down and fees come off.'],
@@ -113,9 +114,16 @@ const GUIDE = [
     ['', 'Priority fee and bribe', 'Extra SOL so your order goes through sooner. The bribe goes to whoever builds the block, and some apps call it a Jito tip.'], ['', 'Limit order', 'Waits for a price you pick, then trades at the market price.'], ['', 'P1, P2, P3', 'Three sets of these settings, so you can switch with one tap.']]],
   ['coin', 'The coin', () => [
     ['', 'Market cap (MC)', 'The price times all coins. Meme coins cost tiny fractions of a cent, so traders talk about market cap: from $50K to $500K is a 10x.'], ['', 'Liquidity', 'The money in the pool you trade against. The less there is, the harder every trade moves the price, and the harder it is to get out.'],
-    ['', 'Launch curve', 'New coins on Pump.fun start on a curve. Once it is sold out, the coin graduates to a normal pool.'], ['', 'Top 10 and creator holdings', 'If a few wallets hold most of the coins, they can crash the price at any moment. The risk checks show this.']]]
+    [html`<i class="hot">${icon('fire')}620/m</i>`, 'Flame', 'Everyone is trading this coin right now: 620 trades a minute. Its chart moves faster, up and down.'],
+    ['', 'Launch curve', 'New coins on Pump.fun start on a curve. Once it is sold out, the coin graduates to a normal pool.'], ['', 'Top 10 and creator holdings', 'If a few wallets hold most of the coins, they can crash the price at any moment. The risk checks show this.']]],
+  ['admin', 'Admin panel', () => [
+    ['', 'What it does', 'Pumps or dumps a coin in the ' + modeText('demo', 'Solis') + ' market, so you can see what that does to the chart and to your position. Real coins cannot be moved from here.'],
+    ['', 'Pump and Dump', 'One tap starts it. Under each button is the ' + (prefs().unit === 'cap' ? 'market cap' : 'price') + ' it ends at. You can also type an exact target, or press On chart and tap the spot where the price should go.'],
+    ['', 'Speed', 'How long the move takes. Watch a fast one on the 1s or 5s candles.'], ['', 'Then it', 'Stays keeps the new price, and the market trades on from there. Drifts back gives it back slowly. Snaps back is a pump and dump: it comes straight down again.'],
+    ['', 'Whale buys, whale sells', 'One big order. Under each amount is what it does to the price: the same money moves a small coin much further than a big one.'], ['', 'Crowd', 'How many people trade the coin, from almost nobody to more than a thousand trades a minute.'],
+    ['', 'Back to normal', 'Brings the coin back to where it would have been without you.']]]
 ];
 let guideAt = 'chart';
 act.guide = el => { if (el?.dataset?.v) guideAt = el.dataset.v; openSheet('guide', () => sheetFrame('How to read the trading screen', html`<div class="seg guide-tabs">${GUIDE.map(([v, name]) => html`<button data-a="guide-tab" data-v="${v}" class="${guideAt === v ? 'on' : ''}">${name}</button>`)}</div>
   <dl class="guide">${GUIDE.find(g => g[0] === guideAt)[2]().map(([look, name, text]) => html`<div data-k="${guideAt + name}"><dt>${look}${name}</dt><dd>${text}</dd></div>`)}</dl><p class="mute">${modeText('Everything here is paper money, and nobody else reacts to your trades. With real money a failed order still costs its priority fee, bots can trade ahead of you, and some coins cannot be sold at all.', 'Your orders only affect the chart on this device.')}</p>`)); };
-act['guide-tab'] = el => { guideAt = el.dataset.v; drawSheet(); $('sheet-in').querySelector('.sheet-body').scrollTop = 0; };
+act['guide-tab'] = el => { guideAt = el.dataset.v; drawSheet(); el.scrollIntoView({ inline: 'center', block: 'nearest' }); $('sheet-in').querySelector('.sheet-body').scrollTop = 0; };
