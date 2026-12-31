@@ -25,6 +25,8 @@ test('the answer is real trades by real wallets, going the way it says', () => {
     const e = s.m.echo(c.pool, o.at), y = s.m.byPool(c.pool), tape = s.m.trades(y, o.at - 1000, s.now(), 1e6).filter(t => t.why); assert.ok(e.over); assert.equal(e.kind, o.kind); if (o.kind === 'calm') { assert.equal(e.why, null); continue; }
     const way = (o.kind === 'with') === (side === 'buy') ? 'buy' : 'sell'; seen.add(e.why); assert.ok(e.trades > 0 && e.people > 0 && e.people <= e.trades, 'somebody answered'); assert.equal(tape.length, e.trades); near(tape.reduce((a, t) => a + t.usd, 0), e.usd, 1e-6);
     assert.ok(tape.every(t => t.side === way && t.why === e.why), c.symbol + ': ' + e.why + ' must be ' + way + 's'); assert.equal(e.moved > 0, way === 'buy');
+    // The percentage is what those dollars do in a pool of that size, also when only the first few have come in.
+    for (const at of [o.at + 3000, o.at + o.ms]) { s.to(at); const now = s.m.echo(c.pool, o.at), does = ((1 + (way === 'buy' ? 1 : -1) * now.usd / deepOf(market(from).m, c)) ** 2 - 1) * 100; assert.ok(Math.abs(now.moved - does) <= .1 + Math.abs(does) * .2, c.symbol + `: $${now.usd.toFixed(0)} said to move it ${now.moved.toFixed(2)}%, but that does ${does.toFixed(2)}%`); }
   }
   for (const why of ['copied', 'soldinto', 'panic', 'dip']) assert.ok(seen.has(why), 'nobody ever ' + why);
 });
@@ -110,7 +112,7 @@ test('real coins get no made-up callers and nobody reacts to paper trades', () =
 // A round trip in the simulated market, and the film the page makes of it.
 async function filmed({ steps = [['buy', 300, 0], ['buy', 200, 40], ['sell', .5, 90], ['sell', 1, 150]], after = 60, candles = true, coin = 4 } = {}) {
   const { Ledger, Market } = await loadLedger(), s = market(), c = pools(s.m)[coin]; let list = [];
-  const L = Ledger.create({ quote: p => p === c.pool ? { ...Market.fromDex(s.m.pair(c)), at: s.now() } : null, now: s.now, emit: () => {} }); L.S = Ledger.initial();
+  const L = Ledger.create({ quote: p => p === c.pool ? { ...Market.fromDex(s.m.pair(c)), at: s.now() } : null, now: s.now, emit: () => {} }); L.S = Object.assign(Ledger.initial(), { slippage: 100, maxPosition: 100 });
   for (const [side, n, at] of steps) { s.to(now0 + at * 1000); const p = L.S.positions[c.pool]; L.execute(c.pool, side, side === 'buy' ? n : p.quantity * n); } s.to(now0 + (steps.at(-1)[2] + after) * 1000); if (L.S.positions[c.pool]) { const p = L.S.positions[c.pool]; p.mark = s.m.priceAt(c, s.now()); p.markAt = s.now(); }
   const pen = new Proxy({ canvas: { width: 1080 } }, { get: (o, k) => k === 'measureText' ? x => ({ width: 9 * String(x).length }) : /Gradient$/.test(String(k)) ? () => ({ addColorStop: () => {} }) : k in o ? o[k] : (...a) => { if (a.some(v => typeof v === 'number' && !Number.isFinite(v))) list.push(String(k) + '(' + a + ')'); }, set: (o, k, v) => { o[k] = v; return true; } });
   const portfolio = read('70-portfolio.js'), card = portfolio.slice(portfolio.indexOf('function resultFor'), portfolio.indexOf('function overall')), chart = read('40-chart.js'), press = chart.slice(chart.indexOf('function pressed'), chart.indexOf('const Chart = ')), prefs = () => ({ unit: 'cap' }), quotes = new Map([[c.pool, { ...Market.fromDex(s.m.pair(c)) }]]);
@@ -121,7 +123,7 @@ async function filmed({ steps = [['buy', 300, 0], ['buy', 200, 40], ['sell', .5,
 test('a replay shows every buy and sell where it happened and ends with the real result', async () => {
   for (const coin of [1, 4, 9]) {
     const { Reel, L, shoot, pen, broken } = await filmed({ coin }), f = await shoot(), ms = f.step * 1000, trades = [...L.S.trades].reverse(); assert.equal(f.fills.length, 4); assert.equal(f.rough, false); assert.ok(f.list.length >= 20 && f.list.length <= 90, f.list.length + ' candles');
-    for (const [i, t] of trades.entries()) { const b = f.list[Math.floor((t.time - f.start) / ms)]; assert.ok(t.quote >= b[3] * (1 - 1e-9) && t.quote <= b[2] * (1 + 1e-9), 'the candle does not reach the price of trade ' + i); assert.ok(f.marks[i].s > 0 && f.marks[i].s < f.end); near(Reel.moment(f, f.marks[i].s), t.time, 1); }
+    for (const [i, t] of trades.entries()) { const b = f.list[Math.floor((t.time - f.start) / ms)]; for (const at of [t.time - 1, t.time]) { const price = t.quote * Math.exp(L.pushAt(t.pool, at)); assert.ok(price >= b[3] * (1 - 1e-9) && price <= b[2] * (1 + 1e-9), 'the candle does not reach the price of trade ' + i); } assert.ok(f.marks[i].s > 0 && f.marks[i].s < f.end); near(Reel.moment(f, f.marks[i].s), t.time, 1); }
     assert.ok(f.beats.every((b, i) => !i || b[0] >= f.beats[i - 1][0] && b[1] >= f.beats[i - 1][1]), 'time never runs backwards'); assert.ok(f.length > 8 && f.length < 20, 'it lasts ' + f.length + ' s');
     const spent = trades.filter(t => t.side === 'buy').reduce((a, t) => a + t.quantity * t.fill + t.fee + (t.network || 0), 0), won = trades.reduce((a, t) => a + (t.side === 'sell' ? t.pnl : 0), 0), end = Reel.purse(f, Reel.moment(f, f.length), f.length), just = Reel.purse(f, Reel.moment(f, f.end - .001), f.end - .001);
     near(end.spent, spent, .01); near(end.pnl, won, .01); near(just.pnl, won, .01); assert.equal(Reel.purse(f, f.start, .1), null, 'no result before the first buy');
@@ -129,6 +131,25 @@ test('a replay shows every buy and sell where it happened and ends with the real
     let held = ''; pen.fillText = (text, x, y) => { if (x === 792 && y === 1202) held = text; }; const heldAt = s => { held = ''; Reel.draw(pen, f, s); return held; }, last = f.marks.at(-1).s, whole = (f.trip.closed - f.trip.opened) / 1000 + 's'; for (const s of [last + .02, (last + f.end) / 2, f.end - .01, f.end + .1]) assert.equal(heldAt(s), whole, 'you held it until the last sale, not longer'); assert.notEqual(heldAt((f.marks[0].s + last) / 2), whole); delete pen.fillText;
     // Whatever the price has touched so far stays in the picture, and the picture never jumps.
     let hi = 0, lo = Infinity, was = null; f.range.forEach(([a, b], i) => { const m = Reel.moment(f, i / 30), n = Math.min(f.list.length - 1, Math.floor((m - f.start) / ms)); for (let j = 0; j < n; j++) { hi = Math.max(hi, f.list[j][2]); lo = Math.min(lo, f.list[j][3]); } assert.ok(!hi || a < lo && b > hi, 'a candle leaves the picture at frame ' + i); if (was) assert.ok(Math.abs(Math.log((b - a) / (was[1] - was[0]))) < .35, 'the picture jumps at frame ' + i); was = [a, b]; });
+  }
+});
+test('trades right after each other each land at their own moment', async () => {
+  for (const steps of [[['buy', 300, 0], ['buy', 300, 2], ['sell', 1, 100]], [['buy', 500, 0], ['buy', 500, 1], ['buy', 500, 2], ['sell', .5, 60], ['sell', .5, 60.4], ['sell', 1, 62]], [['buy', 300, 0], ['buy', 300, .3], ['sell', 1, 1]], [['buy', 100, 0], ['buy', 100, 40], ['sell', 1, 5 * 3600]]]) {
+    const { Reel, L, shoot, pen, broken } = await filmed({ steps }), f = await shoot(), trades = [...L.S.trades].reverse(); assert.equal(f.marks.length, trades.length);
+    for (const [i, t] of trades.entries()) { near(Reel.moment(f, f.marks[i].s), t.time, 1); assert.ok(!i || f.marks[i].s > f.marks[i - 1].s, 'one after the other'); }
+    assert.ok(f.beats.every((b, i) => !i || b[0] >= f.beats[i - 1][0] && b[1] >= f.beats[i - 1][1]), 'time never runs backwards'); for (let s = 0; s <= f.length; s += .1) Reel.draw(pen, f, s); assert.deepEqual(broken, []);
+  }
+});
+test('your own spike counts from the moment your order lands', async () => {
+  const first = market().m, small = pools(first).map((c, i) => [i, first.pair(c).liquidity.usd]).sort((a, b) => a[1] - b[1]).slice(0, 3).map(x => x[0]);
+  for (const coin of small) {
+    const { Reel, L, shoot, pen } = await filmed({ coin, steps: [['buy', 2400, 0], ['sell', .5, 60], ['sell', 1, 90]] }), f = await shoot(), [buy, sale] = [...L.S.trades].reverse(), price = (t, at) => t.quote * Math.exp(L.pushAt(t.pool, at)), worth = buy.quantity * price(buy, buy.time), spent = buy.quantity * buy.fill + buy.fee + (buy.network || 0); assert.ok(buy.moved > 15, 'big enough to see: ' + buy.moved);
+    let cap = ''; pen.fillText = (text, x, y) => { if (x === 192 && y === 154) cap = text; }; const at = s => Reel.purse(f, Reel.moment(f, s), s);
+    for (const d of [.001, .1, .2, .5]) near(at(f.marks[0].s + d).pnl, worth - spent, spent * .004); Reel.draw(pen, f, f.marks[0].s + .3); near(+cap.replace(/\D/g, '') / (price(buy, buy.time) * 1e9), 1, .004);
+    const left = buy.quantity - sale.quantity, back = sale.quantity * sale.fill - sale.fee - (sale.network || 0); near(at(f.marks[1].s - .0001).pnl, buy.quantity * price(sale, sale.time - 1) - spent, spent * .01);
+    for (const d of [.001, .1, .2, .5]) near(at(f.marks[1].s + d).pnl, back + left * price(sale, sale.time) - spent, spent * .01);
+    // Inside the candle of a big order the price does not run back to where it was before.
+    for (const [t, way] of [[buy, 1], [sale, -1]]) { const i = Math.floor((t.time - f.start) / f.step / 1000), b = f.list[i], u = (t.time - b[0] * 1000) / f.step / 1000, end = way * Math.min(way * price(t, t.time), way * b[4]); assert.ok(f.paths[i].filter(q => q[0] > u + 1e-9).every(q => way * q[1] >= way * end - end * .001), t.side + ': the price went back'); }
   }
 });
 test('a position you still hold can be replayed up to now, and long trades use bigger candles', async () => {

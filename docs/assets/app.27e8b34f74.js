@@ -1348,7 +1348,7 @@ const DEMO = DEMO_ONLY || ['practice', 'offline'].includes(mode);
 const KEY = DEMO ? 'memelab-practice-v3' : 'memelab-v1';
 const practiceReady = !DEMO || window.SolisPractice ? Promise.resolve(true) : new Promise(done => {
   const tag = document.createElement('script');
-  tag.src = 'assets/practice.72e50a6367.js';
+  tag.src = 'assets/practice.8cbea5192f.js';
   tag.onload = () => done(!!window.SolisPractice);
   tag.onerror = () => done(false);
   document.head.append(tag);
@@ -3498,8 +3498,10 @@ const Reel = (() => {
     const inside = (slot(to) - slot(trip.opened)) / step + 1, lead = Math.max(5, Math.ceil(inside * .2), 32 - inside), first = slot(trip.opened) - lead * step, last = Math.min(slot(today), slot(to) + (open ? 0 : Math.max(2, Math.ceil(inside * after))) * step), whole = last + step <= today / 1000;
     let rows = []; try { rows = sim ? sim.candles(pool, step, (last - first) / step + 2, whole ? last + step : null) : (await Net.ask('chart', pool, NAMES[step], { currency: 'usd', ...(whole ? { before: last + step } : {}) })).data; } catch { /* the trades themselves are known */ }
     const got = new Map(rows.filter(b => b[0] >= first && b[0] <= last).map(b => [b[0], b])), drawn = got.size;
+    // What a trade remembers is the market without your earlier orders. This is the price that was on your chart when it came in.
+    const came = f => f.quote * Math.exp(engine.pushAt(pool, f.time - 1));
     // What this page knows by itself: your own fills, and the trades and quotes it has seen since. It fills the gaps.
-    const p = open && S.positions[pool], seen = [...fills.filter(f => f.quote > 0).map(f => [f.time, f.quote / Math.exp(engine.pushAt(pool, f.time - 1))]), ...(sim ? [] : Feed.since(pool, first * 1000).map(x => [x.t, x.p])), ...(p?.mark > 0 ? [[today, p.mark]] : [])].sort((a, b) => a[0] - b[0]);
+    const p = open && S.positions[pool], seen = [...fills.filter(f => f.quote > 0).map(f => [f.time, f.quote]), ...(sim ? [] : Feed.since(pool, first * 1000).map(x => [x.t, x.p])), ...(p?.mark > 0 ? [[today, p.mark]] : [])].sort((a, b) => a[0] - b[0]);
     let list = [], before = got.size ? null : seen[0]?.[1] || null;
     for (let t = first; t <= last; t += step) {
       const b = got.get(t); if (b) { list.push(b.slice(0, 6)); before = b[4]; continue; } if (!before) continue;
@@ -3508,32 +3510,38 @@ const Reel = (() => {
     if (list.length < 2) throw Error('There are no prices left to replay this trade.');
     list = pressed(list, pool, step);
     if (p?.mark > 0) { const b = list.at(-1), at = p.mark * Math.exp(engine.pushAt(pool)); b[4] = at; b[2] = Math.max(b[2], at); b[3] = Math.min(b[3], at); }
-    // How the price travels inside each candle: past your own fills at the price they really had.
-    const stop = Math.min(today, (last + step) * 1000), paths = list.map(b => {
-      const [t, o, h, l, c] = b, up = c >= o, size = Math.min(step, stop / 1000 - t); let k = [[0, o], [.3, up ? l : h], [.7, up ? h : l], [1, c]];
-      for (const f of fills) if (slot(f.time) === t && f.quote > 0) { const at = clamp((f.time / 1000 - t) / size, .02, .96); k = k.filter(q => q[0] === 0 || q[0] === 1 || Math.abs(q[0] - at) > .05); k.push([at, clamp(f.quote, l, h)], [at + .01, clamp(f.quote * (1 + (f.moved || 0) / 100), l, h)]); }
+    /* How the price travels inside each candle: past your own orders at the price they really had. Nobody knows when the high and the low
+     * were. Around your biggest order in it the low comes before a buy and after a sale, unless your order made that high or low itself. */
+    const stop = Math.min(today, (last + step) * 1000), landed = new Map(), paths = list.map(b => {
+      const [t, o, h, l, c] = b, size = Math.min(step, stop / 1000 - t), k = [[0, o], [1, c]]; let big = null;
+      for (const f of fills) if (slot(f.time) === t && f.quote > 0) { const at = clamp((f.time / 1000 - t) / size, 0, 1), jump = Math.min(.01, (1 - at) / 2), from = clamp(came(f), l, h), after = clamp(came(f) * (1 + (f.moved || 0) / 100), l, h); k.push([at, from], [at + jump, after]); landed.set(f.id, { after, till: (t + (at + jump) * size) * 1000 }); if (!big || Math.abs(after - from) > Math.abs(big[2] - big[1])) big = [at, from, after]; }
+      const up = big ? big[2] >= big[1] : c >= o, spots = big ? [big[0] / 2, (1 + big[0]) / 2] : [.3, .7], known = k.slice(2);
+      [up ? l : h, up ? h : l].forEach((v, i) => { if (!known.some(q => Math.abs(q[1] - v) <= (h - l) * .03 || Math.abs(q[0] - spots[i]) < .04)) k.push([spots[i], v]); });
       return k.sort((a, b) => a[0] - b[0]);
     });
     const f = { trip, fills, open, step, list, paths, stop, start: list[0][0] * 1000, rough: !drawn, symbol: ticker(trip), result: resultFor(mint, closedAt), top: Math.max(...list.filter(b => b[0] >= slot(trip.opened) && b[0] <= slot(to)).map(b => b[2])) };
     const x = Q.get(pool), paid = fills.findLast(t => t.cap > 0 && t.fill > 0); f.supply = prefs().unit === 'cap' ? supplyOf(x) || (paid ? paid.cap / paid.fill : null) : null; f.say = v => f.supply ? money(v * f.supply) : priceText(v);
     f.busiest = Math.max(1, ...list.map(b => b[5]));
     /* The clock. Seconds of the film to moments of the market: a quick look at what came before, then the trade itself, with a short stop
-     * at every fill so you can see what it did. */
-    const groups = []; for (const t of fills) { const g = groups.at(-1); if (!g || t.time - g > held / 40) groups.push(t.time); }
+     * at every fill so you can see what it did: the price jumps by what your order did to it, then stands still. */
+    const groups = []; for (const t of fills) { const g = groups.at(-1); if (!g || t.time - g.time > held / 40) groups.push(t); }
     const play = clamp(4 + .45 * groups.length + inside / 24, 4.5, 10), rest = Math.min(.6, 4 / groups.length), beats = [[0, f.start], [INTRO, trip.opened]]; let s = INTRO, m = trip.opened;
-    for (const g of groups) { s += (g - m) / held * play; m = g; beats.push([s, m]); s += rest; beats.push([s, m]); }
-    if (to > m) { s += (to - m) / held * play; beats.push([s, to]); } if (stop > to) { s += .9; beats.push([s, stop]); }
-    Object.assign(f, { beats, end: s, length: s + HOLD + CARD, marks: fills.map(t => ({ t, s: beats.find(b => b[1] >= t.time)?.[0] ?? s })) });
+    for (const [i, g] of groups.entries()) { s += (g.time - m) / held * play; beats.push([s, g.time]); m = clamp(landed.get(g.id)?.till || 0, g.time, groups[i + 1]?.time ?? Math.max(g.time, stop)); beats.push([s + rest * .4, m]); s += rest; beats.push([s, m]); }
+    if (to > m) { s += (to - m) / held * play; m = to; beats.push([s, m]); } if (stop > m) { s += .9; beats.push([s, stop]); }
+    const when = time => { const i = beats.findIndex(b => b[1] >= time), b = beats[i], a = beats[i - 1]; return i < 0 ? s : a && b[1] > a[1] ? mix(a[0], b[0], (time - a[1]) / (b[1] - a[1])) : b[0]; };
+    Object.assign(f, { beats, end: s, length: s + HOLD + CARD, marks: fills.map(t => ({ t, s: when(t.time), ...landed.get(t.id) })) });
     frameUp(f); f.stage = await backdrop(f); return f;
   }
   const lerp = (table, x) => { let i = 1; while (i < table.length - 1 && table[i][0] < x) i++; const [a, b] = [table[i - 1], table[i]]; return b[0] > a[0] ? mix(a[1], b[1], (x - a[0]) / (b[0] - a[0])) : b[1]; };
   const moment = (f, s) => lerp(f.beats, Math.min(s, f.end));
   function spot0(f, m) { const i = clamp(Math.floor((m - f.start) / 1000 / f.step), 0, f.list.length - 1), from = f.start + i * f.step * 1000, size = Math.min(f.step * 1000, f.stop - from), u = size > 0 ? clamp((m - from) / size, 0, 1) : 1; return { i, u, price: lerp(f.paths[i], u) }; }
+  // What a coin of yours is worth. From the moment an order lands that is the price after it, while the candle is still on its way there.
+  function worth(f, m, s) { const k = f.marks.findLast(x => x.s <= s); return k && m < k.till ? k.after : spot0(f, m).price; }
   // The money at one moment, worked out from your fills. The last word is the real result.
   function purse(f, m, s) {
     if (s >= f.end) { const r = f.result, pnl = r.back - r.spent; return { spent: r.spent, pnl, pct: r.roi, qty: f.open ? 1 : 0, exit: f.trip.exit || null, buys: f.fills.filter(t => t.side === 'buy').length }; }
     let spent = 0, back = 0, qty = 0, sold = 0, buys = 0; for (const { t, s: at } of f.marks) { if (at > s) break; if (t.side === 'buy') { spent += t.quantity * t.fill + t.fee + (t.network || 0); qty += t.quantity; buys++; } else { back += t.quantity * t.fill - t.fee - (t.network || 0); qty -= t.quantity; sold += t.quantity; } }
-    if (!spent) return null; if (qty < f.trip.peak * 1e-7) qty = 0; const pnl = back + qty * spot0(f, m).price - spent; return { spent, pnl, pct: pnl / spent * 100, qty, exit: sold ? back / sold : null, buys };
+    if (!spent) return null; if (qty < f.trip.peak * 1e-7) qty = 0; const pnl = back + qty * worth(f, m, s) - spent; return { spent, pnl, pct: pnl / spent * 100, qty, exit: sold ? back / sold : null, buys };
   }
   const entryAt = (f, s) => { let paid = 0, n = 0; for (const { t, s: at } of f.marks) { if (at > s) break; if (t.side === 'buy') { paid += t.quantity * t.fill + t.fee + (t.network || 0); n += t.quantity; } } return n ? paid / n : null; };
   // How far the picture reaches at every step, worked out ahead. The camera starts to back off a moment before a spike, so whatever the
@@ -3567,7 +3575,7 @@ const Reel = (() => {
     const c = inks(), m = moment(f, s), here = spot0(f, m), k = g.canvas.width / W, amounts = f.amounts !== false; g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.drawImage(f.stage, 0, 0, W, H); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
     const [lo, hi] = f.range[Math.min(f.range.length - 1, Math.round(Math.min(s, f.end) * FPS))], ms = f.step * 1000, span = Math.max(20 * ms, (m - f.start) / .9 + ms), wide = BOX.right - BOX.left, X = t => BOX.left + (t - f.start) / span * wide, Y = v => BOX.bottom - 70 - (v - lo) / (hi - lo) * (BOX.bottom - 70 - BOX.top), slot = ms / span * wide, body = Math.max(3, slot * .66);
     // The grid, in round numbers.
-    const nowY = Y(here.price), entry = entryAt(f, s), entryY = entry && Y(entry), rising = here.price >= (entry ?? f.list[0][1]), tint = rising ? c.up : c.down; g.lineWidth = 2; face(g, 29, 500);
+    const nowY = Y(here.price), entry = entryAt(f, s), entryY = entry && Y(entry), rising = worth(f, m, s) >= (entry ?? f.list[0][1]), tint = rising ? c.up : c.down; g.lineWidth = 2; face(g, 29, 500);
     const per = f.supply || 1; for (const v of gridAt(lo * per, hi * per)) { const y = Y(v / per); if (y < BOX.top || y > BOX.bottom - 30) continue; g.strokeStyle = c.line; g.setLineDash([3, 9]); g.beginPath(); g.moveTo(BOX.left, y); g.lineTo(BOX.right, y); g.stroke(); if (Math.abs(y - nowY) > 40 && !(entry && Math.abs(y - entryY) < 40)) { g.fillStyle = '#6d7689'; g.fillText(f.supply ? money(v) : priceText(v), BOX.right + 16, y + 10); } } g.setLineDash([]);
     // The ground you gained or lost, between your average entry and the price.
     const born = f.marks[0].s, x0 = X(f.fills[0].time), xNow = X(m); if (entry && purse(f, m, Math.min(s, f.end - .001))?.qty) { const z = g.createLinearGradient(0, nowY, 0, entryY); z.addColorStop(0, tint + '3d'); z.addColorStop(1, tint + '08'); g.fillStyle = z; g.fillRect(x0, Math.min(nowY, entryY), Math.max(0, xNow - x0), Math.abs(nowY - entryY)); }
@@ -3583,12 +3591,12 @@ const Reel = (() => {
     if (entry) label(Math.abs(entryY - nowY) < 52 ? nowY + (entryY >= nowY ? 52 : -52) : entryY, f.say(entry), c.you, c.youInk); label(nowY, f.say(here.price), tint, rising ? c.upInk : c.downInk);
     const beat = .5 + .5 * Math.sin(s * 9), halo = g.createRadialGradient(xNow, nowY, 4, xNow, nowY, 40 + 10 * beat); halo.addColorStop(0, tint + '88'); halo.addColorStop(1, tint + '00'); g.fillStyle = halo; g.fillRect(xNow - 60, nowY - 60, 120, 120); g.fillStyle = c.white; g.beginPath(); g.arc(xNow, nowY, 9, 0, 7); g.fill();
     // Your buys under their candle, your sells above it. Each lands with a word about what it was.
-    const used = new Map(); for (const { t, s: at } of f.marks) {
+    const used = new Map(); for (const [nr, { t, s: at }] of f.marks.entries()) {
       if (at > s) break; const buy = t.side === 'buy', i = clamp(Math.floor((t.time - f.start) / ms), 0, f.list.length - 1), b = f.list[i], done = i < here.i, x = X(b[0] * 1000) + slot / 2, id = i + t.side, n = used.get(id) || 0, age = s - at; used.set(id, n + 1);
       const h = done ? b[2] : Math.max(b[1], here.price, t.fill), l = done ? b[3] : Math.min(b[1], here.price, t.fill), r = 25 * (.4 + .6 * spring(age / .45)), y = clamp(buy ? Y(l) + 44 + n * 30 : Y(h) - 44 - n * 30, BOX.top - 14, BOX.bottom - 26);
       if (age < .7) { g.globalAlpha = 1 - age / .7; g.strokeStyle = buy ? c.up : c.down; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 25 + 70 * ease(age / .7), 0, 7); g.stroke(); g.globalAlpha = 1; }
       g.fillStyle = c.bg; g.beginPath(); g.arc(x, y, r + 4, 0, 7); g.fill(); g.fillStyle = buy ? c.up : c.down; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.fillStyle = buy ? c.upInk : c.downInk; face(g, 30, 800); g.textAlign = 'center'; g.fillText(buy ? 'B' : 'S', x, y + 11); g.textAlign = 'left';
-      const shown = Math.min(ease(age / .15), 1 - ease((age - 1.35) / .3)); if (shown > .01) {
+      const shown = Math.min(ease(age / .15), 1 - ease((age - clamp((f.marks[nr + 1]?.s ?? Infinity) - at, .1, 1.35)) / .3)); if (shown > .01) {
         const what = (buy ? 'Bought' : t.reason === 'Written off' ? 'Gone' : 'Sold') + (amounts ? ' ' + money(t.quantity * t.fill) : ''), more = [!buy && t.basis > 0 ? pct(t.pnl / t.basis * 100) : '', t.crowd?.n ? Crowd.note([t]).replace(/,.*$/, '') : ''].filter(Boolean).join(' · '); face(g, 34, 700); const w0 = g.measureText(what).width; face(g, 27, 550); const w = Math.max(w0, more ? g.measureText(more).width : 0) + 40, tall = more ? 96 : 60, out = buy ? y + 40 : y - 40 - tall, fits = buy ? out + tall < BOX.bottom + 18 : out > BOX.top - 40, px = fits ? clamp(x - w / 2, 24, W - w - 24) : x - 44 - w > 20 ? x - 44 - w : x + 44, py = fits ? out : clamp(y - tall / 2, BOX.top - 40, BOX.bottom + 18 - tall);
         g.globalAlpha = shown; g.fillStyle = '#1b2231'; roundTag(g, px, py, w, tall, 14); g.fill(); g.strokeStyle = buy ? c.up : c.down; g.lineWidth = 2.5; g.stroke(); g.fillStyle = c.white; face(g, 34, 700); g.fillText(what, px + 20, py + 42); if (more) { g.fillStyle = c.mute; face(g, 27, 550); g.fillText(more, px + 20, py + 78); } g.globalAlpha = 1;
       }
@@ -3737,7 +3745,7 @@ region('prefs', ['prefs'], () => {
     <section><h2>Data</h2>${STANDALONE ? '' : opt('Ask providers from this browser', 'Candles, trades and lists come faster and avoid the shared server\'s rate limit. Providers will see your IP address.', toggle('direct', p.direct))}${opt('Live launch stream', 'PumpPortal announces new coins the moment they appear.', toggle('stream', p.stream))}${opt('Backup', display.privacy ? 'Backups contain original coin names, addresses and notes.' : 'Everything lives in this browser. A backup moves it to another device.', html`<div class="row"><button class="btn small" data-a="backup">${icon('save')}Download</button><label class="btn small">${icon('load')}Restore<input type="file" accept="application/json,.json" data-i="restore" class="sr"></label></div>`)}${opt('Start over', 'Clears trades and balance, keeps preferences.', html`<button class="btn small" data-a="start-over">Start over</button>`)}</section>
     ${hidden.length ? html`<section><h2>Hidden coins</h2><div class="tags">${hidden.slice(-40).map(([m, h]) => html`<button class="btn small line" data-a="unhide" data-v="${m}">${ticker({ mint:m, symbol:h.symbol || cut(m) })}${icon('x')}</button>`)}</div></section>` : ''}
     <section><h2>Help</h2>${opt('How to read the trading screen', 'Every line, mark and number in plain words.', html`<button class="btn small" data-a="guide">Open</button>`)}${DEMO ? opt('Admin panel', 'Pump or dump a chart to see what happens. It stays out of sight: hold the big price for a moment to open it' + (phone.matches ? '.' : ', or press U.'), html`<button class="btn small" data-a="admin">Open</button>`) : ''}</section>
-    <section><h2>About</h2>${raw(`<svg class="logo" viewBox="0 0 544 158" role="img" aria-label="Solis">${$('logo').innerHTML.replaceAll('sun-fill', 'sun-about')}</svg>`)}<p class="mute">${modeText('Solis is a paper-trading simulator. It cannot connect a wallet, sign anything or move funds.', 'April Fools changes the labels only. Solis cannot move funds.')} Market data comes from DEX Screener, GeckoTerminal, Jupiter, RugCheck, PumpPortal and the Solana RPC, and may be late or missing. Charts are drawn with <a class="link" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView</a> Lightweight Charts. Nothing here is investment advice.</p><small>Version 4.6.0 (08a5ca440c)</small></section></div>`);
+    <section><h2>About</h2>${raw(`<svg class="logo" viewBox="0 0 544 158" role="img" aria-label="Solis">${$('logo').innerHTML.replaceAll('sun-fill', 'sun-about')}</svg>`)}<p class="mute">${modeText('Solis is a paper-trading simulator. It cannot connect a wallet, sign anything or move funds.', 'April Fools changes the labels only. Solis cannot move funds.')} Market data comes from DEX Screener, GeckoTerminal, Jupiter, RugCheck, PumpPortal and the Solana RPC, and may be late or missing. Charts are drawn with <a class="link" href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView</a> Lightweight Charts. Nothing here is investment advice.</p><small>Version 4.6.0 (ffc148b8f0)</small></section></div>`);
 });
 const setPref = (key, v) => { const p = prefs(); if (key.includes('.')) { const [a, b] = key.split('.'); p[a][b] = v; } else p[key] = v; save(); applyLook(); redraw(); };
 Object.assign(inputs, {

@@ -355,7 +355,7 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
       for (let i = 0; i < n && AT[i] <= to; i++) {
         const at = AT[i], step = STEP[i], was = r; r += step; if (at <= from || at <= c.created) continue; const usd = sideOf(c, was, at) * Math.abs(Math.expm1(step)), price = priceOf(c, r, at), h = hash(c.seed + 8, Math.imul(b, 41) + i);
         part.push({ k: b * 128 + i, at, side: step >= 0 ? 'buy' : 'sell', usd, price, tokens: usd / Math.sqrt(priceOf(c, was, at) * price), wallet: WHO[i] === 2 ? creator(c) : crowdOf(Math.floor(WHO[i] ? h * 7 : 7 + Math.pow(h, 1.5) * 700)) });
-        if (echoes.length && !WHO[i]) { const o = replyTo(c, echoes, at, step >= 0, Math.imul(b, 41) + i); if (o) Object.assign(part.at(-1), { why: REPLY[o.side][o.kind], to: o.at }); }
+        if (echoes.length && !WHO[i]) { const o = replyTo(c, echoes, at, step >= 0, Math.imul(b, 41) + i); if (o) Object.assign(part.at(-1), { why: REPLY[o.side][o.kind], to: o.at, step }); }
       }
       parts.push(part); count += part.length;
     }
@@ -445,7 +445,7 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
   // What an answer has come to so far: who joined in, for how much, and what the price did.
   function echo(pool, at) {
     const c = byPool(pool), o = c?.orders?.find(y => y.type === 'echo' && y.at === at); if (!o) return null; const t = now(), end = Math.min(t, o.at + o.ms + TAIL), list = end > o.at ? tradesOf(c, o.at, end, 6000).filter(x => x.to === o.at) : [];
-    return { side: o.side, kind: o.kind, at: o.at, why: REPLY[o.side]?.[o.kind] || null, trades: list.length, usd: list.reduce((n, x) => n + x.usd, 0), wallets: [...new Set(list.slice(-24).reverse().map(x => x.wallet))].slice(0, 5), people: new Set(list.map(x => x.wallet)).size, moved: end > o.at ? Math.expm1(o.a * swell(o, Math.min(end - o.at, o.ms))) * 100 : 0, // what they alone did to the price
+    return { side: o.side, kind: o.kind, at: o.at, why: REPLY[o.side]?.[o.kind] || null, trades: list.length, usd: list.reduce((n, x) => n + x.usd, 0), wallets: [...new Set(list.slice(-24).reverse().map(x => x.wallet))].slice(0, 5), people: new Set(list.map(x => x.wallet)).size, moved: Math.expm1(2 * list.reduce((n, x) => n + x.step, 0)) * 100, // what these trades alone did to the price
       left: Math.max(0, o.at + o.ms - t), over: t >= o.at + o.ms + TAIL };
   }
   function steerWith(c, list, at) { c.orders = list.length ? list : null; forget(c, at); }
