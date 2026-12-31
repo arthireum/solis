@@ -76,7 +76,9 @@ function takeLead() {
 }
 function followOn() { const mine = ++hold; navigator.locks.request(LOCK, () => { if (mine !== hold) return; leader = true; catchUp(); return forever(); }).catch(lostLead(mine)); }
 addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; let next; try { next = JSON.parse(e.newValue); } catch { return; } if (!leader || (next.rev || 0) > (engine.S.rev || 0)) { engine.S = Ledger.load(next); applyLook(); redraw(); } });
-addEventListener('focus', takeLead);
+// A tab opened in the background waits for its turn, so the one you are looking at keeps the lead. Whatever you touch leads.
+function firstLead() { if (document.hidden && navigator.locks?.request) { leader = false; followOn(); } else takeLead(); }
+addEventListener('focus', takeLead); for (const n of ['pointerdown', 'keydown']) addEventListener(n, takeLead, true);
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { takeLead(); for (const t of tasks) t.next = 0; redraw(); } });
 
 /* ---------- drawing ---------- */
@@ -88,7 +90,7 @@ function redraw(...names) {
   if (!queued) { queued = true; requestAnimationFrame(drawNow); }
 }
 // What shows the coin's price or your result. It is always drawn together, so two numbers on one screen never disagree.
-const priced = () => ['top', 'ribbon', 'rail', 'head', 'hold', 'tradebar', 'instant', 'admin', 'runbar', 'ticket', ...(ui.dock === 'positions' ? ['dock'] : []), ...(sheet?.name === 'admin' ? ['sheet'] : [])];
+const priced = () => ['top', 'ribbon', 'rail', 'head', 'hold', 'tradebar', 'instant', 'admin', 'ticket', ...(ui.dock === 'positions' ? ['dock'] : []), ...(sheet?.name === 'admin' ? ['sheet'] : [])];
 function drawNow() {
   queued = false; const todo = dirty; dirty = new Set();
   for (const r of regions) if (todo.has(r.name) && (!r.views || r.views.includes(now.view))) { try { r.draw(); } catch (e) { console.error('Could not draw ' + r.name, e); } }
@@ -181,7 +183,7 @@ const current = () => now.pool ? Q.get(now.pool) || null : null;
 const factsOf = x => facts.get(x.mint) || (brief.has(x.mint) ? { jup: brief.get(x.mint) } : x.facts ? { jup: x.facts } : {});
 const creatorOf = x => x?.mint && factsOf(x).jup?.creator || null; // the wallet that launched the coin, when Jupiter reports it
 // Wallets that go by a name on this coin: its creator, and the ones you watch.
-const DEV = 'DEV', ADMIN = 'ADMIN';
+const DEV = 'DEV';
 function namesFor(x, { dev = true, watched = true } = {}) { const by = new Map(watched ? engine.S.wallets.map(w => [w.address, (w.label || w.address.slice(0, 4)).slice(0, 12)]) : []), creator = dev && creatorOf(x); if (creator) by.set(creator, DEV); return by; }
 
 async function refreshQuotes(ids, force = false, route = 'quotes') {
@@ -207,7 +209,7 @@ function readDemo(ids) {
   if (changed || mine) save(); redraw();
 }
 const idOf = x => ({ pool: x.pool, mint: x.mint });
-const mustWatch = () => [...Object.values(engine.S.positions), ...engine.S.limits.filter(o => o.status === 'Working'), ...engine.S.alerts.filter(a => !a.hit)].map(idOf);
+const mustWatch = () => [...Object.values(engine.S.positions), ...engine.S.limits.filter(o => o.status === 'Working'), ...engine.S.alerts.filter(a => !a.hit), ...(DEMO ? [] : engine.S.calls.filter(c => Date.now() - c.at < 864e5))].map(idOf);
 
 /* ---------- evidence ---------- */
 async function loadFacts(x, force) {

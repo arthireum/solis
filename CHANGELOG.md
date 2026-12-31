@@ -1,5 +1,44 @@
 # Changelog
 
+## 4.6.0 (December 31, 2026)
+
+### Replay your trades
+
+- **Replay** plays one of your trades again. The candles build up from just before your first buy, your buys and sells land on them, your profit counts along, and it ends in the result card with its rays lighting up.
+- **Make a video** saves it as a video file, or opens the share menu on a phone.
+- Drag the bar to any moment, play it at half or double speed, or hide the dollar amounts.
+- It works for every closed trade and for positions you still hold, with live coins too.
+
+### The market answers you
+
+- In the demo market other traders see your orders. They copy your buy or sell into it, and when you sell they panic or buy the dip. Small bubbles rise from the candle, a line over the chart says who and for how much, and the trade list says why somebody traded.
+- The bigger your order is for the pool, the stronger the answer. A big one always gets an answer, small ones go unnoticed, and repeating the same trick wears out.
+- It is fair: over many trades the answers neither help nor hurt you.
+
+### Callouts
+
+- **Discover → Callouts** shows what sixteen made-up callers are calling, the price then and now, and the best one since.
+- **Top callers** ranks them by how often their coins doubled. Follow one to get a message with every call.
+- Calls are marked on the chart, and the megaphone next to a coin's price shows who called it.
+- Call out a coin you hold. Good calls bring you followers, and followers buy what you call. If you dump right after your own call, a third of them leave.
+- With live coins there are no callers. Your own calls are still scored.
+
+### Admin panel
+
+- It is out of sight. Hold the big price for a moment or press `U` to open it. There is also a button in Preferences.
+- While it is closed nothing on the screen gives a pump away: no purple line, no mark, no button.
+- It is smaller, and speed, whales and the crowd are behind **More**.
+
+### Also new
+
+- A message when a position is up 2x, 5x, 10x and beyond, with a button to take your initials out, and one when a position has lost half and has no stop loss.
+- **Since you sold** shows what the coin did after you got out.
+- The guide has a page about other traders.
+- A message goes away once you press its button.
+- With two tabs open, the one you use always saves. Opening a coin in a background tab could make your next buy in the first tab fail.
+- In the demo market the trade list shows the same market cap as the chart while your own order still pushes the price. It used to leave your push out.
+- Messages no longer cover the admin panel's buttons, and moving a floating panel quickly no longer gets stuck.
+
 ## 4.5.0 (December 31, 2026)
 
 ### The demo market is busy now

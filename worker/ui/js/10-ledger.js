@@ -12,6 +12,7 @@ const Ledger = (() => {
   const KEEP_TRADES = 4000; // older fills are folded into S.carry so totals stay right
   const EPS = 1e-10;
   const KEEP_PUSH = 100;    // of your own fills remembered per pool, so the chart can redraw what they did
+  const KEEP_CALLS = 60;    // of your own callouts
   const MINUTE = 60000;
   const MOST = 5;           // times a pool's own depth. Past this the constant-product answer is right but meaningless
   const uid = () => { try { return crypto.randomUUID(); } catch { return 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); } };
@@ -25,16 +26,16 @@ const Ledger = (() => {
 
   const defaultPrefs = () => ({
     v: 0, theme: 'ink', compact: false, colors: 'classic', unit: 'price', frame: '5m', win: '1h', railTab: 'trending', rail: true, dock: 260,
-    chart: { type: 'candles', volume: true, ema1: false, ema2: false, vwap: false, log: false, currency: 'usd', lines: true, fills: true, whales: true, entry: true, exit: true, zone: true, dev: true, watched: true, peak: true, timer: true },
+    chart: { type: 'candles', volume: true, ema1: false, ema2: false, vwap: false, log: false, currency: 'usd', lines: true, fills: true, whales: true, entry: true, exit: true, zone: true, dev: true, watched: true, calls: true, peak: true, timer: true },
     pay: 'usd', quickBuy: 100, quickSol: 1, buys: [50, 100, 250, 500], buysSol: [0.5, 1, 2, 5], sells: [25, 50, 75, 100],
     preset: 0, presets: [{ slip: 5, net: 0.0005 }, { slip: 12, net: 0.002 }, { slip: 25, net: 0.01 }],
     exits: { on: false, rules: [{ type: 'sl', at: 20, sell: 100 }, { type: 'tp', at: 50, sell: 50 }, { type: 'tp', at: 100, sell: 100 }] },
-    realFill: true, delay: '0', reducedMotion: false, tapFX: true, lossLimit: 0, sound: true, volume: 0.5, haptics: true, notify: false, hotkeys: true, instant: false, instantAt: null, admin: { ms: 45000, then: 'hold' }, adminAt: null,
+    realFill: true, delay: '0', reducedMotion: false, tapFX: true, lossLimit: 0, sound: true, volume: 0.5, haptics: true, notify: false, hotkeys: true, instant: false, instantAt: null, admin: { ms: 45000, then: 'hold', more: false }, adminAt: null, toldAdmin: false, crowd: true, callAlerts: true, moments: true,
     direct: true, stream: true, hideAmounts: false, seenIntro: false, ownImpact: true, seenImpact: false
   });
   const initial = (cash = 10000) => ({
     version: 1, cash, start: cash, positions: {}, trades: [], limits: [], watch: {}, fee: 0.3, slippage: 5, maxPosition: 25, note: '', ai: { prompt: '', grok: '', claude: '' },
-    prefs: defaultPrefs(), alerts: [], hidden: {}, wallets: [], equity: [], flows: [], recent: [], log: [], carry: { pnl: 0, fees: 0, count: 0 }, push: {}, rev: 0
+    prefs: defaultPrefs(), alerts: [], hidden: {}, wallets: [], equity: [], flows: [], recent: [], log: [], calls: [], follows: [], carry: { pnl: 0, fees: 0, count: 0 }, push: {}, rev: 0
   });
 
   /* ---------- loading and checking saved data ---------- */
@@ -42,6 +43,7 @@ const Ledger = (() => {
   const okPosition = p => p && Market.isAddr(p.pool) && Market.isAddr(p.mint) && num(p.quantity) && p.quantity > 0 && num(p.cost) && p.cost >= 0 && num(p.entry) && p.entry > 0;
   const okOrder = o => o && Market.isAddr(o.pool) && ['buy', 'sell'].includes(o.side) && num(o.limit) && o.limit > 0 && num(o.amount) && o.amount >= 0;
   const okTrade = t => t && num(t.quantity) && num(t.fill) && num(t.fee) && ['buy', 'sell'].includes(t.side) && num(t.time);
+  const okCall = c => c && Market.isAddr(c.pool) && Market.isAddr(c.mint) && num(c.at) && num(c.price) && c.price > 0;
   const object = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
   const list = x => Array.isArray(x) ? x : [];
 
@@ -99,7 +101,7 @@ const Ledger = (() => {
     out.equity = list(saved.equity).filter(e => Array.isArray(e) && num(e[0]) && num(e[1])); out.flows = list(saved.flows).filter(e => Array.isArray(e) && num(e[0]) && num(e[1])); out.log = list(saved.log).slice(0, 120);
     out.watch = Object.fromEntries(Object.values(out.watch).filter(x => Market.isAddr(x?.pool) && Market.isAddr(x?.mint)).map(x => [x.pool, cleanCoin(x)]));
     for (const k of ['fee', 'slippage', 'maxPosition']) if (!num(out[k])) out[k] = s[k];
-    out.push = readPush(saved.push);
+    out.push = readPush(saved.push); out.calls = list(saved.calls).filter(okCall).slice(0, KEEP_CALLS).map(c => ({ ...cleanCoin(c), text: word(c.text, 90) || '', top: Math.max(c.price, num(c.top) ? c.top : 0), ...(c.dumped ? { dumped: true } : {}) })); out.follows = [...new Set(list(saved.follows).filter(n => Number.isInteger(n) && n >= 0 && n < 100))];
     return upgrade(out);
   }
 
@@ -281,6 +283,16 @@ const Ledger = (() => {
       return { ...a, pnl, basis, closed, held, trade };
     }
 
+    // Calling a coin out to the people who follow you. You have to hold it, and once an hour per coin is enough.
+    function callOut(pool, text = '') {
+      const S = L.S, x = quote(pool), p = S.positions[pool], t = now(); if (!p || p.dead) throw Error('Buy some first. You can only call out a coin you hold.'); if (!fresh(pool)) throw Error('Waiting for a fresh price.');
+      const had = S.calls.find(c => c.mint === x.mint && t - c.at < 60 * MINUTE); if (had) throw Error('You called this one ' + Math.max(1, Math.round((t - had.at) / MINUTE)) + ' min ago. Once an hour is enough.');
+      const at = paper(x), call = { id: uid(), at: t, pool, mint: x.mint, symbol: x.symbol, name: x.name || null, icon: x.icon || null, price: at.price, cap: num(at.cap) ? at.cap : null, text: String(text).slice(0, 90), top: at.price, topAt: t }; S.calls.unshift(call); S.calls.length = Math.min(S.calls.length, KEEP_CALLS); return call;
+    }
+
+    // Selling most of a bag right after telling everybody to buy it. Your followers see that, unless it had doubled by then.
+    function dumped(trade, had) { const c = L.S.calls.find(c => c.mint === trade.mint && trade.time >= c.at && trade.time - c.at < 10 * MINUTE); if (!c || c.dumped || trade.side !== 'sell' || !(trade.quantity >= had * .5) || c.top >= 2 * c.price) return null; c.dumped = true; return c; }
+
     // Books a coin with no liquidity left as a total loss.
     function writeOff(pool) {
       const S = L.S, p = S.positions[pool]; if (!p?.dead) throw Error('This coin still has a market, so sell it instead.');
@@ -343,6 +355,7 @@ const Ledger = (() => {
       const p = L.S.positions[x.pool];
       if (p && num(x.price) && x.price > 0) { p.mark = x.price; p.markAt = x.at; p.dead = x.stage === 'pool' && num(x.liq) && x.liq < 1; if (num(x.cap)) p.supply = x.cap / x.price; if (x.icon) p.icon = x.icon; if (x.name) p.name = x.name; p.dex = x.dex || p.dex; }
       const w = L.S.watch[x.pool]; if (w) L.S.watch[x.pool] = Market.fill({ ...x }, w);
+      if (num(x.price)) for (const c of L.S.calls) if (c.pool === x.pool && x.price > c.top) { c.top = x.price; c.topAt = x.at || now(); }
     }
 
     // When a coin graduates its launch curve closes. Same coin, new pool: bring everything along.
@@ -356,6 +369,7 @@ const Ledger = (() => {
       for (const o of S.limits) if (o.pool === from && o.status === 'Working') { o.pool = x.pool; moved = true; }
       for (const a of S.alerts) if (a.pool === from && !a.hit) { a.pool = x.pool; moved = true; }
       if (S.watch[from]) { delete S.watch[from]; S.watch[x.pool] = x; moved = true; }
+      for (const c of S.calls) if (c.pool === from) { c.pool = x.pool; moved = true; }
       return moved;
     }
 
@@ -372,7 +386,7 @@ const Ledger = (() => {
       return true;
     }
 
-    return Object.assign(L, { fresh, maxBuy, stress, feePct, paper, pushAt, pushes, worth, settled, trip, ride, initials, writeOff, metrics, today, calc, execute, place, cancel, direction, tick, mark, movePool, addCash, setExits, snapshot, midnight });
+    return Object.assign(L, { fresh, maxBuy, stress, feePct, paper, pushAt, pushes, worth, settled, trip, ride, initials, writeOff, metrics, today, calc, execute, callOut, dumped, place, cancel, direction, tick, mark, movePool, addCash, setExits, snapshot, midnight });
   }
 
   /* ---------- statistics ---------- */
@@ -405,6 +419,10 @@ const Ledger = (() => {
       buckets: [['Over 500%', c => c.roi > 500], ['200% to 500%', c => c.roi > 200 && c.roi <= 500], ['0% to 200%', c => c.roi > 0 && c.roi <= 200], ['0% to −50%', c => c.roi <= 0 && c.roi >= -50], ['Under −50%', c => c.roi < -50]].map(([label, f]) => ({ label, count: closed.filter(f).length }))
     };
   }
+  // How many people follow your callouts. A good call brings some in, a bad one costs some. What counts is the best price after the call.
+  function followers(calls, now = Date.now()) {
+    let n = 0; for (const c of [...calls].reverse()) { const x = c.top / c.price; if (c.dumped) { n = Math.floor(n * .7); continue; } n = Math.max(0, n + (x >= 10 ? 900 : x >= 5 ? 420 : x >= 3 ? 200 : x >= 2 ? 110 : x >= 1.5 ? 45 : x >= 1.2 ? 15 : now - c.at > 15 * MINUTE ? -30 : 0)); } return n;
+  }
   const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   function byDay(trades) { const out = {}; for (const t of trades) if (t.side === 'sell') { const k = dayKey(t.time), d = out[k] || (out[k] = { pnl: 0, sells: 0 }); d.pnl += t.pnl || 0; d.sells++; } return out; }
 
@@ -415,5 +433,5 @@ const Ledger = (() => {
     return cols.join(',') + '\n' + trades.map(t => cols.map(c => cell(c === 'time' ? new Date(t.time).toISOString() : c === 'tags' ? (t.tags || []).join(' ') : t[c])).join(',')).join('\n');
   }
 
-  return { create, initial, defaultPrefs, speeds, load, check, exitsOf, trips, lastTrip, stats, byDay, dayKey, csv, okRule, num, clamp, uid, FRESH_MS, CURVE_FEE };
+  return { create, initial, defaultPrefs, speeds, load, check, exitsOf, trips, lastTrip, stats, followers, byDay, dayKey, csv, okRule, num, clamp, uid, FRESH_MS, CURVE_FEE };
 })();

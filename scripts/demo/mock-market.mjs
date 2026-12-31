@@ -7,7 +7,8 @@
  *
  * The crowd comes and goes. A handful of coins are always being pumped or dumped, with hundreds of trades a minute, new launches
  * open in a rush, and the rest tick along. Commands from the control panel are one more input: a pump sent by the player goes
- * through the same buyers and sellers as any other.
+ * through the same buyers and sellers as any other. So is the answer to an order of the player's own: others copy it, trade against it
+ * or let it pass, and that shows in the trades like everything else.
  */
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const K = 30 * 1073000000, TOK0 = 1073000000, SALE = 793100000;
@@ -199,9 +200,10 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
   // Nobody touches a dead coin for seconds at a time.
   const holdOf = c => M.sent > .1 ? 1 : M.hush < .4 ? 5 : c.hold;
 
-  /* ---------- commands from the control panel ----------
-   * run: move the price by the log ratio a over ms, then hold it there, let it fade, or take it back. order: one large trade.
-   * crowd: how many people trade this coin from here on. reset: bring the coin back to where the market would have had it.
+  /* ---------- commands ----------
+   * From the control panel. run: move the price by the log ratio a over ms, then hold it there, let it fade, or take it back. order: one
+   * large trade. crowd: how many people trade this coin from here on. reset: bring the coin back to where the market would have had it.
+   * echo is the market's answer to an order of the player's own: it moves the price by the log ratio a over ms, and part of it stays.
    * They act from the next whole second on, so nothing that is already on the chart ever changes. */
   const COOL = 100000, SETTLE = 15000, restOf = o => Math.max(3000, .2 * o.ms), fallOf = o => Math.max(6000, .6 * o.ms);
   const lengthOf = o => { const all = o.type === 'run' && o.then === 'back' ? o.ms + restOf(o) + fallOf(o) : o.ms || 0; return o.stop ? Math.max(0, Math.min(all, o.stop - o.at)) : all; };
@@ -209,6 +211,7 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     if (o.stop) u = Math.min(u, o.stop - o.at); if (u < o.ms) return smooth(u / o.ms); const over = u - o.ms; if (o.then === 'fade') return Math.exp(-over / Math.max(90000, 2.5 * o.ms));
     const z = o.then === 'back' ? Math.min(1, Math.max(0, over - restOf(o)) / fallOf(o)) : 0; return 1 - .94 * z * (2 - z);
   }
+  const swell = (o, u) => u < o.ms ? smooth(u / o.ms) : o.keep + (1 - o.keep) * Math.exp(-(u - o.ms) / o.ease);
   // What the commands do to the crowd.
   function stir(c, t) {
     let heat = 0, lean = 0, crowd = 0, busy = 0; // busy: a command is moving the price right now
@@ -217,6 +220,7 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
       const u = t - o.at, on = Math.min(1, u / 3000); if (u <= 0) break;
       if (o.type === 'crowd') crowd += (o.x - crowd) * Math.min(1, u / 4000);
       else if (o.type === 'order') { const x = .4 * on * Math.exp(-u / 30000); heat += x; busy = Math.max(busy, x); }
+      else if (o.type === 'echo') { const x = o.w * on * Math.exp(-Math.max(0, u - o.ms) / 25000); if (x > .002) { heat += .9 * x; busy = Math.max(busy, x); lean += Math.sign(o.a) * 1.3 * x; } }
       else if (o.type === 'reset') { const left = 1 - Math.min(1, u / o.ms); if (left) busy = 1; crowd *= left; heat = heat * left + .7 * on * Math.exp(-Math.max(0, u - o.ms) / 30000); lean = lean * left + (left ? o.way * 1.3 : 0); }
       else { const way = Math.sign(o.a), done = u - lengthOf(o), up = u < o.ms, there = u - Math.min(o.ms, lengthOf(o)); if (there >= 0 && there < SETTLE) M.still = Math.min(M.still, .2 + .8 * there / SETTLE); if (done < 0) { busy = 1; heat += 1.25 * on; lean += way * (up ? 1.7 : u < o.ms + restOf(o) ? 0 : -1.7); } else { const x = Math.exp(-done / COOL); heat += 1.25 * x; lean -= way * .4 * x; } }
     }
@@ -228,7 +232,7 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     let r = 0, taken = 0;
     for (const o of c.orders) {
       const u = t - o.at; if (u <= 0) break;
-      if (o.type === 'order') r += o.r * (.6 + .4 * Math.exp(-u / 150000)); else if (o.type === 'reset') r *= 1 - smooth(u / o.ms);
+      if (o.type === 'order') r += o.r * (.6 + .4 * Math.exp(-u / 150000)); else if (o.type === 'echo') r += o.a / 2 * swell(o, u); else if (o.type === 'reset') r *= 1 - smooth(u / o.ms);
       else if (o.type === 'run') { const from = Math.max(o.at, taken), to = o.at + lengthOf(o); if (to > from) { if (t > from) r -= (t < to ? d : o.d1 ??= driftAt(c, to)) - (o.d0 ??= driftAt(c, from)); taken = to; } r += o.a / 2 * shape(o, u); }
     }
     return r;
@@ -340,14 +344,18 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
 
   // Everybody who trades. The first few are the ones who place the large orders.
   const crowdOf = i => wallets[i] ??= address(5000 + i);
+  // Why somebody made this trade: because of an order of the player's. echoes: the ones that may still be answered.
+  const REPLY = { buy: { with: 'copied', against: 'soldinto' }, sell: { with: 'panic', against: 'dip' }, call: { with: 'tailed' } }, TAIL = 5000;
+  function replyTo(c, echoes, at, buy, id) { for (let i = echoes.length - 1; i >= 0; i--) { const o = echoes[i]; if (at >= o.at && at < o.at + o.ms + TAIL && (o.a > 0) === buy && REPLY[o.side]?.[o.kind] && hash(c.seed + 71, id) < o.p) return o; } return null; }
   // Trades after one moment and up to another, oldest first. If there are too many, the newest ones.
   function tradesOf(c, from, to, limit = 3000) {
-    const parts = []; let count = 0;
+    const parts = [], echoes = c.orders?.filter(o => o.type === 'echo' && o.at < to && o.at + o.ms + TAIL > from) || []; let count = 0;
     for (let b = Math.floor(to / BEAT), first = Math.floor(Math.max(from, c.created) / BEAT); b >= first && count < limit; b--) {
       const r0 = path(c, b), n = deal(c, b, r0, path(c, b + 1)), part = []; let r = r0;
       for (let i = 0; i < n && AT[i] <= to; i++) {
         const at = AT[i], step = STEP[i], was = r; r += step; if (at <= from || at <= c.created) continue; const usd = sideOf(c, was, at) * Math.abs(Math.expm1(step)), price = priceOf(c, r, at), h = hash(c.seed + 8, Math.imul(b, 41) + i);
-        part.push({ k: b * 128 + i, at, side: step >= 0 ? 'buy' : 'sell', usd, price, tokens: usd / Math.sqrt(priceOf(c, was, at) * price), wallet: WHO[i] === 2 ? creator(c) : crowdOf(Math.floor(WHO[i] ? h * 7 : 7 + Math.pow(h, 1.5) * 700)), sent: WHO[i] === 3 });
+        part.push({ k: b * 128 + i, at, side: step >= 0 ? 'buy' : 'sell', usd, price, tokens: usd / Math.sqrt(priceOf(c, was, at) * price), wallet: WHO[i] === 2 ? creator(c) : crowdOf(Math.floor(WHO[i] ? h * 7 : 7 + Math.pow(h, 1.5) * 700)) });
+        if (echoes.length && !WHO[i]) { const o = replyTo(c, echoes, at, step >= 0, Math.imul(b, 41) + i); if (o) Object.assign(part.at(-1), { why: REPLY[o.side][o.kind], to: o.at }); }
       }
       parts.push(part); count += part.length;
     }
@@ -359,9 +367,6 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     for (let j = Math.max(Math.floor(Math.max(from, c.created) / c.tide), last - 9000); j <= last; j++) { if (hash(c.seed + 88, j) >= insider(c)) continue; const i = orderOf(c, j), { at, r, dev } = c.ring, when = at[i]; if (!r[i] || !dev[i] || when > end || when < from) continue; const t = tradesOf(c, when - 1, Math.min(end, when + 1)).find(x => x.wallet === creator(c)); if (t) out.push(t); }
     return out;
   }
-  // The large trades sent from the control panel since a moment.
-  const sentOf = new WeakMap();
-  function sentTrades(c, from) { const end = now(); return (c.orders || []).filter(o => o.type === 'order' && o.at >= from && o.at <= end).map(o => { let x = sentOf.get(o); if (!x) { x = tradesOf(c, o.at - 1, o.at + 1).find(y => y.sent); if (x) sentOf.set(o, x); } return x; }).filter(Boolean); }
   // The highest price in the coin's life, from a sample of it. A chart that shows more detail may still find a slightly higher one.
   function peak(c) { const t = now(), age = t - c.created; if (!c.top || t > c.top.at + (c.orders ? 5000 : MIN)) { let p = c.top?.p || 0; for (const b of candles(c, Math.max(MIN, Math.ceil(age / 160 / MIN) * MIN), c.top ? 3 : 170)) p = Math.max(p, b[2]); c.top = { at: t, p }; } return c.top.p; }
   const capAt = (c, t) => priceAt(c, t) * 1e9;
@@ -418,17 +423,42 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     else if (type === 'reset') { if (!list.length) return null; const away = held(c, t, driftAt(c, t)); halt(); o = { type, at, ms: Math.round(Math.min(30000, 8000 + 9000 * Math.abs(away))), way: -Math.sign(away) }; }
     if (o) list.push(o); list.sort((a, b) => a.at - b.at); steerWith(c, list, at); return o || { type, at };
   }
+  // The market's answer to an order of the player's own. The larger it is for this pool, the more people see it. They go along with it,
+  // trade against it or shrug, depending on the mood, on luck, and on how often the player has just done the same. The likelier it is
+  // that they go along, the harder it hits when they do not, so on average the price ends up where it was and this is no way to make
+  // money. fans: 0 to 1, how many follow the player. call: the player only told them about the coin.
+  const NOTICED = .004, LOUD = .05, ECHOES = 60;
+  function react(pool, { side, usd = 0, fans = 0, call = false }) {
+    const c = byPool(pool); if (!c) return null; const t = now(), r = rootAt(c, t), deep = sideOf(c, r, t), share = usd / deep; if (!call && !(share >= NOTICED)) return null;
+    const list = (c.orders || []).slice(), key = Math.round(t / 40), h = k => hash(c.seed + 1300 + k, key), way = call || side === 'buy' ? 1 : -1, kindOf = call ? 'call' : side, again = list.filter(o => o.type === 'echo' && o.side === kindOf && t - o.at < 4 * MIN).length;
+    mood(c, t); const pull = Math.max(-1, Math.min(1, way * M.lean)), hot = Math.min(1, M.heat), along = call ? 1 : Math.max(.15, Math.min(.66, .44 + .12 * pull + .05 * hot + .1 * fans - .09 * again)), against = Math.max(.2, Math.min(.6, .33 - .07 * pull + .07 * again));
+    const loud = Math.min(1, share / LOUD), sure = call ? 1 : (1 - Math.max(0, 1 - along - against) * (1 - loud)) / (along + against); // the bigger the order, the fewer people miss it
+    const x = h(0), kind = x < along * sure ? 'with' : x < (along + against) * sure ? 'against' : 'calm', size = (call ? (.04 + .42 * fans) * Math.min(1, Math.pow(4e4 / deep, .35)) : Math.min(1.1, Math.pow(2 * Math.log1p(share), .8)) * (1 + .35 * fans)) * Math.pow(.62, again) * (.7 + .6 * h(1));
+    const push = .5 * size, fair = way > 0 ? -Math.log1p(-Math.min(.75, along / against * Math.expm1(push))) : Math.log1p(-along / against * Math.expm1(-push));
+    const a = 2 * (box(c, r + way * (kind === 'with' ? push : kind === 'against' ? -fair : .1 * size * (h(2) - .5)) / 2, t) - r), ms = Math.round((14000 + 24000 * h(3)) * (1 - .35 * hot)), taken = new Set(list.filter(o => o.type === 'echo').map(o => o.at)); let at = (Math.floor(t / BEAT) + 2 + Math.floor(2 * h(4))) * BEAT; while (taken.has(at)) at += BEAT; // its start is also its name
+    const o = { type: 'echo', at, a, ms, keep: +(.3 + .4 * h(5)).toFixed(3), ease: Math.round(60000 + 140000 * h(6)), w: +(kind === 'calm' ? .12 : Math.min(1, .3 + size)).toFixed(3), p: 0, side: kindOf, kind };
+    const old = list.filter(y => y.type === 'echo'); if (old.length >= ECHOES) list.splice(list.indexOf(old[0]), 1); list.push(o); list.sort((y, z) => y.at - z.at); steerWith(c, list, at);
+    // How many of the trades that go this way are an answer: enough to have moved the price, and no more than that.
+    if (kind !== 'calm') { crowd(c, at + ms * .6); const need = Math.abs(a) / 2, turn = Math.max(1.35 * need, C.rate * C.bite * thin(c, r) * ms / BEAT); o.p = +Math.max(.1, Math.min(.85, 2 * need / (turn + need))).toFixed(3); }
+    return { ...o };
+  }
+  // What an answer has come to so far: who joined in, for how much, and what the price did.
+  function echo(pool, at) {
+    const c = byPool(pool), o = c?.orders?.find(y => y.type === 'echo' && y.at === at); if (!o) return null; const t = now(), end = Math.min(t, o.at + o.ms + TAIL), list = end > o.at ? tradesOf(c, o.at, end, 6000).filter(x => x.to === o.at) : [];
+    return { side: o.side, kind: o.kind, at: o.at, why: REPLY[o.side]?.[o.kind] || null, trades: list.length, usd: list.reduce((n, x) => n + x.usd, 0), wallets: [...new Set(list.slice(-24).reverse().map(x => x.wallet))].slice(0, 5), people: new Set(list.map(x => x.wallet)).size, moved: end > o.at ? Math.expm1(o.a * swell(o, Math.min(end - o.at, o.ms))) * 100 : 0, // what they alone did to the price
+      left: Math.max(0, o.at + o.ms - t), over: t >= o.at + o.ms + TAIL };
+  }
   function steerWith(c, list, at) { c.orders = list.length ? list : null; forget(c, at); }
   // What the commands are doing to a coin right now.
   function status(pool) {
-    const c = byPool(pool), t = now(); if (!c?.orders) return null; let crowd = 0; const runs = []; for (const o of c.orders) { if (o.type === 'crowd') crowd = o.x; if (o.type === 'reset') crowd = 0; const all = lengthOf(o), u = t - o.at; if (all && u < all) runs.push({ type: o.type, at: o.at, up: o.a > 0, x: o.x, to: o.to, then: o.then, phase: o.type === 'reset' ? 'reset' : u < o.ms ? 'run' : u < o.ms + restOf(o) ? 'rest' : 'back', done: Math.max(0, u / all), left: all - Math.max(0, u) }); }
-    return { away: Math.exp(2 * held(c, t, driftAt(c, t))), crowd, runs, first: c.orders[0].at, count: c.orders.length };
+    const c = byPool(pool), t = now(); if (!c?.orders) return null; let crowd = 0; const runs = []; for (const o of c.orders) { if (o.type === 'crowd') crowd = o.x; if (o.type === 'reset') crowd = 0; if (o.type === 'echo') continue; const all = lengthOf(o), u = t - o.at; if (all && u < all) runs.push({ type: o.type, at: o.at, up: o.a > 0, x: o.x, to: o.to, then: o.then, phase: o.type === 'reset' ? 'reset' : u < o.ms ? 'run' : u < o.ms + restOf(o) ? 'rest' : 'back', done: Math.max(0, u / all), left: all - Math.max(0, u) }); }
+    return { away: Math.exp(2 * held(c, t, driftAt(c, t))), crowd, runs, mine: c.orders.some(o => o.type !== 'echo') };
   }
   // What happened since a moment: every trade counted.
   function story(pool, from) { const c = byPool(pool); if (!c) return null; const t = now(), s = tally(c, Math.max(c.created, from, t - HOUR), t), p = r => priceOf(c, r, t); return { from: p(s.open), high: p(s.hi), low: p(s.lo), price: p(s.close), trades: s.n, buys: s.up, sells: s.n - s.up, bought: s.bought, sold: s.usd - s.bought }; }
   // Commands outlive the page: hand them out as plain data, and take them back.
   const saveAll = () => Object.fromEntries([...new Set([...saved.keys(), ...[...coins.values()].filter(c => c.orders).map(c => c.mint)])].map(m => [m, (coins.has(m) ? coins.get(m).orders : saved.get(m)) || []]).filter(x => x[1].length).map(([m, l]) => [m, l.map(({ d0, d1, ...o }) => o)]));
-  function loadAll(all) { const t = now(); for (const [mint, list] of Object.entries(all || {})) { if (!Array.isArray(list)) continue; const good = list.filter(o => o && Number.isFinite(o.at) && ['run', 'order', 'crowd', 'reset'].includes(o.type) && ['a', 'r', 'x', 'to', 'ms', 'way', 'stop'].every(k => o[k] === undefined || Number.isFinite(o[k])) && (o.type !== 'run' && o.type !== 'reset' || o.ms > 0)).map(o => ({ ...o })).sort((a, b) => a.at - b.at); saved.set(mint, good); const c = coins.get(mint); if (c) steerWith(c, good, Math.min(t - 2000, ...good.map(o => o.at).filter(at => at > t - 10000))); } for (const c of coins.values()) if (c.orders && !(all || {})[c.mint]) { saved.delete(c.mint); steerWith(c, [], t - 2000); } }
+  function loadAll(all) { const t = now(); for (const [mint, list] of Object.entries(all || {})) { if (!Array.isArray(list)) continue; const good = list.filter(o => o && Number.isFinite(o.at) && ['run', 'order', 'crowd', 'reset', 'echo'].includes(o.type) && ['a', 'r', 'x', 'to', 'ms', 'way', 'stop', 'keep', 'ease', 'w', 'p'].every(k => o[k] === undefined || Number.isFinite(o[k])) && (!['run', 'reset', 'echo'].includes(o.type) || o.ms > 0) && (o.type !== 'echo' || o.ease > 0 && Number.isFinite(o.a + o.keep + o.w + o.p))).map(o => ({ ...o })).sort((a, b) => a.at - b.at); saved.set(mint, good); const c = coins.get(mint); if (c) steerWith(c, good, Math.min(t - 2000, ...good.map(o => o.at).filter(at => at > t - 10000))); } for (const c of coins.values()) if (c.orders && !(all || {})[c.mint]) { saved.delete(c.mint); steerWith(c, [], t - 2000); } }
 
   const W = { m5: 5 * MIN, h1: HOUR, h6: 6 * HOUR, h24: DAY };
   const holdersAt = (c, t) => !c.curve ? c.holders + Math.round(12 * noise(c.seed + 30, t / HOUR)) : Math.max(1, Math.round((4 + progress(c, t) * 620 * (.7 + hash(c.seed, 12) * .6)) * (1 + .8 * (1 - Math.exp(-Math.max(0, t - c.grad) / (40 * MIN))))));
@@ -478,6 +508,13 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
   function tape(c, count = 300) {
     const sign = k => address(c.seed + k % 1e6) + address(c.seed + 1 + k % 1e6).slice(0, 43);
     return tradesOf(c, 0, now(), count).reverse().map(t => { const buy = t.side === 'buy', native = solPrice(t.at); return { id: 'solana_' + t.k, type: 'trade', attributes: { tx_hash: sign(t.k), tx_from_address: t.wallet, kind: t.side, volume_in_usd: t.usd.toFixed(4), from_token_amount: String(buy ? t.usd / native : t.tokens), to_token_amount: String(buy ? t.tokens : t.usd / native), price_from_in_usd: String(buy ? native : t.price), price_to_in_usd: String(buy ? t.price : native), block_timestamp: new Date(t.at).toISOString() } }; });
+  }
+  // For the callers: the pumps that began in a stretch of time, the launch that opened around a moment, and the highest price in between.
+  const pumped = new Map();
+  function pumps(from, to) { const out = []; for (let i = Math.floor(from / TURN); i * TURN < to; i++) { let list = pumped.get(i); if (!list) { list = []; for (let lane = 0; lane < LANES; lane++) { const h = k => hash(lane * 9973 + 701 + k, i), c = old[Math.floor(Math.pow(h(0), .85) * ESTABLISHED.length)]; if (c) { const r = makeRun(c, (i + .5 * h(1)) * TURN, TURN, h); if (r.a > 0) list.push({ c, at: r.at, a: r.a, up: r.up }); } } pumped.set(i, list); if (pumped.size > 400) pumped.delete(pumped.keys().next().value); } for (const r of list) if (r.at >= from && r.at < to) out.push(r); } return out; }
+  function highest(c, from, to) {
+    from = Math.max(from, c.created); const step = Math.max(2 * BEAT, (to - from) / 48); let top = 0, at = from; const look = t => { const r = path(c, Math.floor(t / BEAT)), p = priceOf(c, r, t); if (p > top) { top = p; at = t; } };
+    for (let t = from; t < to; t += step) look(t); look(to); for (const q of new Set([from, (from + to) / 2, to])) for (const r of runsOf(c, q)) { const t = r.at + r.up; if (r.a > 0 && t > from && t < to) look(t); } return { top, at };
   }
   // Everything that has traded since a moment, so the page can play the open coin trade by trade.
   const since = (c, t) => tradesOf(c, t, now());
@@ -554,5 +591,5 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     const x = answer(url);
     return x === undefined ? new Response('{}', { status: 404 }) : body(x);
   }
-  return { identity: (mint, symbol) => coins.get(mint) || artByTicker.get(symbol), fetch: mockFetch, coins, byPool, priceAt, solPrice, outages, WSOL, candles, since, creatorTrades, peak, trades: tradesOf, pair: dexPair, established: () => old, graduates, newest: () => launches()[0], progress, stageOf: c => c.stage, send, sent: sentTrades, plan, status, story, save: saveAll, load: loadAll, CURVE: { K, TOK0, SALE } };
+  return { identity: (mint, symbol) => coins.get(mint) || artByTicker.get(symbol), fetch: mockFetch, coins, byPool, priceAt, solPrice, outages, WSOL, candles, since, creatorTrades, peak, trades: tradesOf, pair: dexPair, established: () => old, graduates, newest: () => launches()[0], progress, stageOf: c => c.stage, send, plan, status, story, react, echo, pumps, highest, launchAt: t => launch(Math.floor(t / SLOT)), save: saveAll, load: loadAll, CURVE: { K, TOK0, SALE } };
 }

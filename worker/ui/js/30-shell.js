@@ -58,7 +58,7 @@ function drawTabs() {
 act.more = () => openSheet('more', () => sheetFrame('More', html`<div class="list-menu">
   ${!phone.matches && window.innerWidth <= 935 ? html`<a href="#trenches" data-a="leave">${icon('rocket')}<b>Trenches</b><small>Follow new launches and migrations</small></a>` : ''}
   <a href="#activity" data-a="leave">${icon('receipt')}<b>Activity</b><small>Orders, trades and alerts</small></a>
-  <button data-a="admin">${icon('rocket')}<b>Admin panel</b><small>Pump or dump a chart and see what happens</small></button>
+  <button data-a="callouts">${icon('mega')}<b>Callouts</b><small>Who is calling which coin, and how it went</small></button>
   <button data-a="guide">${icon('info')}<b>How to read the trading screen</b><small>Lines, marks and numbers in plain words</small></button>
   <a href="#trackers" data-a="leave">${icon('binoculars')}<b>Public activity</b><small>Read-only address lookup</small></a>
   <a href="#research" data-a="leave">${icon('sparkle')}<b>Research</b><small>Hand a coin to Grok or Claude</small></a>
@@ -126,19 +126,21 @@ function drawToasts() {
   paint(box, slips.map(s => s.trade ? receipt(s) : html`<div class="toast ${s.kind || ''}" data-k="${s.id}">${s.kind === 'wait' ? raw('<span class="spin"></span>') : icon(s.icon || (s.kind === 'bad' ? 'warn' : s.kind === 'warn' ? 'info' : 'check'))}<div><b>${s.text}</b>${s.detail ? html`<small>${s.detail}</small>` : ''}</div>${s.go ? html`<button class="link" data-a="coin" data-p="${s.go}">View</button>` : s.do ? html`<button class="link" data-a="${s.do[0]}">${s.do[1]}</button>` : ''}<button class="ghost" data-a="drop" data-id="${s.id}" aria-label="Dismiss">${icon('x')}</button></div>`));
 }
 act.drop = el => dropToast(el.dataset.id);
+// A message has done its job once one of its buttons was pressed.
+$('toasts').addEventListener('click', e => { const id = e.target.closest?.('[data-a]')?.closest('.toast')?.dataset.k; if (id) setTimeout(() => dropToast(id), 0); });
 setInterval(() => { const t = Date.now(), keep = slips.filter(s => s.ends > t || ($('toasts').matches(':hover') && s.ends > t - 8000)); if (keep.length !== slips.length) { slips = keep; drawToasts(); } }, 400);
 // Every fill prints a paper receipt.
 function receipt(s) {
   const t = s.trade, sell = t.side === 'sell', x = Q.get(t.pool) || {}, roi = sell && t.basis > 0 ? t.pnl / t.basis * 100 : null, gone = t.reason === 'Written off';
   return html`<div class="toast paper" data-k="${s.id}">${coinPic({ mint: t.mint, symbol: t.symbol, icon: x.icon }, 34)}<div><b>${gone ? 'Wrote off ' : sell ? (s.closed ? 'Sold all ' : 'Sold ') : 'Bought '}${ticker(t)}</b>${gone ? html`<small>No liquidity was left to sell into</small>` : html`<small>${phone.matches ? money(t.quantity * t.fill) : usd(t.quantity * t.fill)} at ${num(t.cap) ? money(t.cap) + ' MC' : raw(priceText(t.fill))}${s.why ? ', ' + s.why.toLowerCase() : ''}</small><small>Fees ${usd(t.fee + (t.network || 0))}, ${Math.abs(t.moved || 0) >= 1 ? 'moved the price ' + pct(t.moved) : 'price impact ' + t.impact.toFixed(t.impact < 1 ? 2 : 1) + '%'}${s.took && Math.abs(t.moved || 0) < 1 ? ', filled in ' + (s.took / 1000).toFixed(2) + 's' : ''}</small>`}</div>
-    ${sell ? html`<div class="slip-pnl ${tone(t.pnl)}"><b>${gain(t.pnl)}</b><small>${pct(roi)}</small></div>` : ''}<div class="slip-go">${sell && s.closed ? html`<button data-a="share" data-m="${t.mint}">Share</button>` : now.pool !== t.pool || now.view !== 'trade' ? html`<button data-a="coin" data-p="${t.pool}">View</button>` : ''}<button data-a="drop" data-id="${s.id}" aria-label="Dismiss">${icon('x')}</button></div></div>`;
+    ${sell ? html`<div class="slip-pnl ${tone(t.pnl)}"><b>${gain(t.pnl)}</b><small>${pct(roi)}</small></div>` : ''}<div class="slip-go">${sell && s.closed ? html`<button data-a="rerun" data-m="${t.mint}" aria-label="Replay this trade">${phone.matches ? icon('play') : 'Replay'}</button>` : now.pool !== t.pool || now.view !== 'trade' ? html`<button data-a="coin" data-p="${t.pool}">View</button>` : ''}<button data-a="drop" data-id="${s.id}" aria-label="Dismiss">${icon('x')}</button></div></div>`;
 }
 const oops = (e, fix) => { toast(cashError(e.message || String(e)), { kind: 'bad', ...(fix ? { do: fix, ms: 6000 } : {}) }); chime.no(); buzz([20, 40, 20]); };
 
 function addLog(kind, text, x = {}, more = {}) { engine.S.log.unshift({ t: Date.now(), kind, text, pool: x.pool, mint: x.mint, symbol: x.symbol, ...more }); engine.S.log.length = Math.min(engine.S.log.length, 120); }
 const unread = () => engine.S.log.filter(l => l.t > (engine.S.seen || 0) && l.kind !== 'fill').length;
 function onEngine(type, e) {
-  if (type === 'fill') { const t = e.trade; addLog('fill', t.reason === 'Written off' ? 'Wrote off ' + t.symbol : (t.side === 'buy' ? 'Bought ' : 'Sold ') + usd(t.quantity * t.fill) + ' of ' + t.symbol, t, { pnl: t.pnl, why: t.reason }); if (t.side === 'buy') chime.buy(); else t.pnl > 0 ? chime.win() : chime.loss(); buzz(t.side === 'buy' ? 12 : [12, 30, 12]); fillShown(t); }
+  if (type === 'fill') { const t = e.trade; addLog('fill', t.reason === 'Written off' ? 'Wrote off ' + t.symbol : (t.side === 'buy' ? 'Bought ' : 'Sold ') + usd(t.quantity * t.fill) + ' of ' + t.symbol, t, { pnl: t.pnl, why: t.reason }); if (t.side === 'buy') chime.buy(); else t.pnl > 0 ? chime.win() : chime.loss(); buzz(t.side === 'buy' ? 12 : [12, 30, 12]); fillShown(t); Crowd.hear(t, e.held); }
   if (type === 'order' || type === 'exit') { const why = type === 'exit' ? e.why : e.fill.trade.reason, t = e.fill.trade; addLog(type, why + ': ' + (t.side === 'buy' ? 'bought ' : 'sold ') + usd(t.quantity * t.fill) + ' of ' + t.symbol, t, { pnl: t.pnl }); toast('', { trade: t, why, closed: e.fill.closed }); notice(why + ' filled: ' + ticker(t), (t.side === 'buy' ? 'Bought ' : 'Sold ') + usd(t.quantity * t.fill) + (num(t.pnl) ? ', ' + gain(t.pnl) : ''), t.pool); }
   if (type === 'alert') { const a = e.alert, say = a.symbol + (a.when === 'lte' ? ' fell to ' : ' reached ') + (a.metric === 'cap' ? money(a.value) + ' market cap' : priceText(a.value)); addLog('alert', say, a); const message = logText({ ...a, text: say }); toast(message, { icon: 'bell-on', go: a.pool, ms: 12000 }); chime.alert(); buzz([30, 60, 30]); notice('Price alert', message, a.pool); }
   if (type === 'expired') { addLog('expired', 'Order expired: ' + e.order.symbol, e.order); toast('Order expired: ' + ticker(e.order), { kind: 'warn' }); }

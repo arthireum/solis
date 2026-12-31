@@ -63,17 +63,40 @@ Three things work differently without a server:
 - **Market cap or price.** The chart, the header and the lists start on market cap, because $118K is easier to read than $0.000118. The **MC | Price** switch beside the big number changes it.
 - **1, 5, 15 and 30 second candles** sit beside the usual ones. In the live market they are built from single trades, so they reach back only as far as the list of recent trades. The grey part before that is an estimate.
 - **Small tags with a dollar amount** mark large trades by other people. Tap one, or one of your own bubbles, to read it.
+- **Round badges** with initials mark a callout by somebody. Your own have a megaphone.
 - Right-click the chart, or press and hold on a phone, to place an order or an alert at that price.
+
+## The market answers you
+
+In the demo market other people see your orders. Some copy your buy, some sell into it. When you sell, some panic and some buy the dip. A line over the chart says who and for how much, small bubbles rise from the candle they moved, and their trades carry a tag such as **Copied you** in the trade list.
+
+The bigger your order is for the pool, the stronger the answer. Under 0.4% of one side of the pool nobody notices. On average an answer neither helps nor hurts, and doing the same thing again and again draws less and less of one, so this is no way to make money. Turn it off with **The market reacts to me** under **Preferences**.
+
+Nobody reacts in the live market. Real coins follow their real price, and other traders cannot see paper trades.
+
+## Callouts
+
+**Discover → Callouts** lists the coins people are calling out, with the price at the call, the price now and the best one since. **Top callers** ranks sixteen made-up callers by how often their coins doubled within an hour. Some are good, some are loud and late. Follow one to get a message with every new call. The megaphone next to a coin's price opens the calls on that coin, and they are marked on its chart.
+
+You can call out a coin you hold, once an hour, from the **⋯** menu or the **Callouts** tab under the chart. Calls that run bring you followers, duds cost some. Followers buy what you call and copy your trades more often. If you call a coin and dump it right away, a third of them leave.
+
+In the live market there are no callers. You can still call out your own coins, and Solis keeps score.
+
+## Replay a trade
+
+**Replay** plays one of your trades again: the candles build up, your buys and sells land on them, your profit counts along, and it ends in the result card. You find it on the message after a sale, next to **Your last trade**, in **Portfolio** and in the share window. Drag the bar to any moment, change the speed, or hide the dollar amounts with the eye.
+
+**Make a video** records it in about 15 seconds and saves it as a video file, or opens the share menu on a phone. If a coin's old candles are no longer available, the replay draws an outline from your own trades and says so.
 
 ## Pump or dump a chart
 
-The **admin panel** shows what happens when a coin is pumped or dumped, to the chart and to your own position. Open it with **Admin** above the chart, or press `U`. It works in the demo market only, because real coins follow their real price.
+The **admin panel** shows what happens when a coin is pumped or dumped, to the chart and to your own position. It keeps out of sight. **Press and hold the big price** for a moment to open it, or press `U`. There is also a button under **Preferences**. While it is closed nothing on the screen gives a pump away. It works in the demo market only, because real coins follow their real price.
 
 - **Pump** and **Dump** start with one tap. Under each button is the market cap it ends at. Type an exact target instead, or press **On chart** and tap the spot where the price should go.
-- **Speed** is how long the move takes. **Then it** decides what happens next: the price stays, drifts back slowly, or snaps back like a pump and dump.
+- **More** opens the rest. **Speed** is how long the move takes. **Then it** decides what happens next: the price stays, drifts back slowly, or snaps back like a pump and dump.
 - **Whale buys** and **Whale sells** send one large order. **Crowd** changes how many people trade the coin.
-- The move is made of simulated buys and sells, so the candles, the volume and the trade list all show it. **ADMIN** marks a whale you sent.
-- **Back to normal** brings the coin back to where it would have been. What you did is kept in this browser, so the chart looks the same after a refresh and in other tabs.
+- The move is made of simulated buys and sells, so the candles, the volume and the trade list all show it, like any other move.
+- **Undo all** brings the coin back to where it would have been. What you did is kept in this browser, so the chart looks the same after a refresh and in other tabs.
 
 ## Your numbers
 
@@ -125,14 +148,14 @@ The sun stands in for the O, and its middle is a command prompt. The site takes 
 | --- | --- |
 | `npm run dev` | Runs the live worker on loopback. |
 | `npm run demo` | Runs the demo locally with live API routes disabled. |
-| `npm test` | Runs build, chart, display, market data, ledger and standalone site checks with mocked providers. |
+| `npm test` | Runs build, chart, crowd, display, market data, ledger and standalone site checks with mocked providers. |
 | `npm run preview` | Writes the standalone demo to `dist/preview.html`. |
 | `npm run pages` | Writes the website to `docs` for GitHub Pages. |
 | `npm run site` | Writes the website to `dist/site` for any other host. |
 | `npm run build` | Assembles `worker/index.js` and writes the deployable worker to `dist/server/index.js`. |
 | `npm run validate` | Checks the hosting manifest and imports the built worker. |
 
-Edit `worker/api.js` for server routes, `worker/market.js` for normalized market data, and `worker/ui/` for browser logic, styles or artwork. The scripts in `worker/ui/js/` share a single scope in filename order. `05-device.js` decides which device this is, `10-ledger.js` contains the fill model, `35-feed.js` merges trades and quotes, and `40-chart.js` draws the chart. `6-terminal.css` and `7-layout.css` contain the terminal and responsive rules, and `8-coin-phone.css` contains the coin page on a phone. Asset notices are in `worker/ui/assets/LICENSES.md`.
+Edit `worker/api.js` for server routes, `worker/market.js` for normalized market data, and `worker/ui/` for browser logic, styles or artwork. The scripts in `worker/ui/js/` share a single scope in filename order. `05-device.js` decides which device this is, `10-ledger.js` contains the fill model, `35-feed.js` merges trades and quotes, `40-chart.js` draws the chart, `56-crowd.js` tells you how the market answers, `57-callouts.js` is the callouts, and `72-replay.js` films your trades. The simulated market is in `scripts/demo/`: `mock-market.mjs` for prices and trades, `callouts.mjs` for the callers. `6-terminal.css` and `7-layout.css` contain the terminal and responsive rules, and `8-coin-phone.css` contains the coin page on a phone. Asset notices are in `worker/ui/assets/LICENSES.md`.
 
 The portable archive uses a placeholder in `.openai/hosting.json`. Supply your own project ID if deploying through Sites. On a compatible Worker host, use the generated ESM fetch handler. Keep the loopback development server local.
 

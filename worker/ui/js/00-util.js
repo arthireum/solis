@@ -64,6 +64,8 @@ function short(x) {
   return s + (a >= 100 ? a.toFixed(0) : a >= 1 ? a.toFixed(a >= 10 ? 1 : 2) : a === 0 ? '0' : a.toPrecision(2));
 }
 const money = x => !num(x) ? DASH : x < 0 ? MINUS + '$' + short(-x) : '$' + short(x);
+// 2 reads as 2x, 1.5 as +50% and 0.2 as −80%.
+const multiple = x => !num(x) ? DASH : x >= 1.945 ? (x < 9.95 ? +x.toFixed(1) : x < 1000 ? Math.round(x) : short(x)) + 'x' : pct((x - 1) * 100, Math.abs(x - 1) < .095 ? 1 : 0);
 // Axis labels carry one more digit than a headline, or neighbouring ticks would read the same.
 const capText = x => { for (const [size, unit] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) if (x >= size * 0.99995) { const v = x / size; return '$' + v.toFixed(v >= 100 ? 1 : v >= 10 ? 2 : 3) + unit; } return '$' + x.toFixed(x >= 100 ? 0 : 2); };
 const count = x => !num(x) ? DASH : x >= 1e4 ? short(x) : Math.round(x).toLocaleString('en-US');

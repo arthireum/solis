@@ -131,7 +131,7 @@ test('commands never change what is already on the chart, and going back to norm
   for (const at of [0, 1, 2]) {
     const s = market(), quiet = market(); s.m.newest(); quiet.m.newest(); const c = kinds(s)[at], shot = () => JSON.stringify([s.m.candles(c, 15000, 120), s.m.candles(c, 3600000, 24), every(s.m, c, now0 - minutes(1), now0)]), before = shot();
     s.m.send(c.pool, { type: 'run', x: 4, ms: 45000, then: 'back' }); s.m.send(c.pool, { type: 'order', side: 'buy', usd: 5000 }); s.m.send(c.pool, { type: 'crowd', x: 1 }); c.bars = c.path = c.ring = null; assert.equal(shot(), before, c.symbol);
-    s.to(now0 + minutes(1)); assert.ok(s.m.status(c.pool).runs.length); assert.ok(every(s.m, c, now0, now0 + minutes(1)).some(t => t.sent && t.side === 'buy' && Math.abs(t.usd / 5000 - 1) < .03));
+    s.to(now0 + minutes(1)); assert.ok(s.m.status(c.pool).runs.length); assert.ok(every(s.m, c, now0, now0 + minutes(1)).some(t => t.side === 'buy' && Math.abs(t.usd / 5000 - 1) < .03));
     s.m.send(c.pool, { type: 'reset' }); s.to(now0 + minutes(20)); near(s.m.priceAt(c, now0 + minutes(20)) / quiet.m.priceAt(quiet.m.byPool(c.pool), now0 + minutes(20)), 1, .01); assert.equal(s.m.status(c.pool).runs.length, 0);
   }
 });
@@ -167,7 +167,7 @@ test('late trades are filed by time, and none is counted twice', () => {
   assert.deepEqual(F.since('A', 0).map(x => x.p), [1, 2, 3]); assert.equal(F.since('A', t + 2000).length, 2); assert.equal(F.since('A', 0).reduce((a, x) => a + x.v, 0), 150);
 });
 test('a page opened straight on a coin waits for the simulator, then follows every trade', async () => {
-  const { Feed, window, load } = run(`const window = {}, DEMO = true, samples = new Map(), tapes = new Map(), now = { pool: 'A', view: 'trade' }, document = { hidden: false }; let load; const practiceReady = new Promise(done => { load = done; }), num = x => typeof x === 'number', stitch = (a, b = []) => a.concat(b), ingest = () => {}, chartLive = () => { window.drawn = (window.drawn || 0) + 1; }, redraw = () => {}, priced = () => [], phone = { matches: false }, leader = false, innerHeight = 900, innerWidth = 1440, $ = () => ({ getBoundingClientRect: () => ({ top: 0, bottom: 100 }) });\n` + read('ui/js/35-feed.js'), '({ Feed, window, load })');
+  const { Feed, window, load } = run(`const window = {}, DEMO = true, samples = new Map(), tapes = new Map(), now = { pool: 'A', view: 'trade' }, document = { hidden: false }; let load; const practiceReady = new Promise(done => { load = done; }), num = x => typeof x === 'number', stitch = (a, b = []) => a.concat(b), ingest = () => {}, Crowd = { rise: l => { window.risen = (window.risen || 0) + l.length; } }, chartLive = () => { window.drawn = (window.drawn || 0) + 1; }, redraw = () => {}, priced = () => [], phone = { matches: false }, leader = false, innerHeight = 900, innerWidth = 1440, $ = () => ({ getBoundingClientRect: () => ({ top: 0, bottom: 100 }) });\n` + read('ui/js/35-feed.js'), '({ Feed, window, load })');
   Feed.sync(); assert.equal(Feed.running, false); // the coin is on screen, the simulator is still on its way
   window.SolisPractice = { trades: (pool, since) => since > 1e12 && window.sent ? [] : (window.sent = 1, [{ k: 1, at: Date.now(), side: 'buy', usd: 5, price: 2, tokens: 1, wallet: 'w' }]), quote: () => null }; load(true); await new Promise(r => setTimeout(r, 5));
   try { assert.equal(Feed.running, true, 'the chart would stand still after a reload'); assert.equal(Feed.since('A', 0).at(-1).p, 2); assert.ok(window.drawn >= 1); } finally { Feed.stop(); }

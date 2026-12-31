@@ -36,11 +36,11 @@ const Feed = (() => {
     return r.bottom > 0 && r.top < (bar && bar.width > innerWidth * .7 ? bar.top : innerHeight);
   };
   let ticker = null, drawn = 0; const sim = () => DEMO && window.SolisPractice, heard = new Map(); // pool -> time of the last trade read from the simulator
-  const named = (pool, list) => list.map(x => ({ id: pool.slice(0, 5) + x.k, at: x.at, side: x.side, usd: x.usd, price: x.price, tokens: x.tokens, wallet: x.wallet, sent: x.sent }));
+  const named = (pool, list) => list.map(x => ({ id: pool.slice(0, 5) + x.k, at: x.at, side: x.side, usd: x.usd, price: x.price, tokens: x.tokens, wallet: x.wallet, why: x.why }));
   function play() {
     const pool = now.pool; if (!sim() || !pool || document.hidden || now.view !== 'trade') return;
     const t = Date.now(), due = t - drawn > 320, seen = due && tapeSeen(), had = tapes.get(pool), fresh = named(pool, window.SolisPractice.trades(pool, Math.max(heard.get(pool) || 0, t - 6 * 60000))); if (!fresh.length && had) return;
-    if (fresh.length) heard.set(pool, fresh.at(-1).at); trades(pool, fresh); tapes.set(pool, { data: stitch(fresh.reverse(), had?.data), at: t, error: null });
+    if (fresh.length) heard.set(pool, fresh.at(-1).at); trades(pool, fresh); Crowd.rise(fresh.filter(x => x.why && x.at > t - 1500)); tapes.set(pool, { data: stitch(fresh.reverse(), had?.data), at: t, error: null });
     const x = window.SolisPractice.quote(pool); if (x) { ingest(x, x.at); if (leader && engine.tick(pool)) { save(); redraw(); } }
     chartLive(); if (due) { drawn = t; redraw(...priced(), ...(seen ? ['dock'] : [])); }
   }

@@ -1,0 +1,14 @@
+/* The replay of one of your trades. */
+.reel-stage { position: relative; width: 100%; max-width: calc((min(86dvh, 860px) - 224px) * .8); margin: 0 auto; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: #0a0d15; } .reel-stage canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+.reel-stage.wait::after { content: ''; position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #283043; border-top-color: var(--accent); animation: reel-turn .8s linear infinite; } @keyframes reel-turn { to { transform: rotate(1turn); } } .quiet-motion .reel-stage.wait::after { animation: none; }
+.reel-bar { display: flex; align-items: center; gap: 8px; } .reel-bar .ghost { width: 40px; height: 40px; font-size: 19px; } .reel-bar input { flex: 1; min-width: 0; accent-color: var(--accent); height: 28px; } .reel-speed { font-weight: 700; font-size: 15px !important; }
+.reel-sheet .sheet-body { gap: 10px; }
+
+@media (max-width: 820px), (max-width: 1020px) and (max-height: 500px) { .reel-stage { max-width: calc((100dvh - var(--safe-t) - var(--safe-b) - 250px) * .8); } .reel-bar .ghost { width: 44px; height: 44px; } }
+/* A blurred page behind it would have to be blurred again for every frame of the film. */
+.sheet.reel-sheet::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgb(4 6 11 / .82); }
+/* A phone held sideways: the picture on the left at full height, everything else next to it. */
+@media (min-width: 560px) and (max-width: 1020px) and (max-height: 500px) {
+  .reel-sheet .sheet-in { display: grid; grid-template: auto 1fr auto / auto minmax(0, 1fr); column-gap: 6px; height: calc(100dvh - 8px); max-height: none; } .reel-sheet .sheet-grab { display: none; } .reel-sheet .sheet-body { display: contents; }
+  .reel-sheet .reel-stage { grid-area: 1 / 1 / 4 / 2; align-self: center; width: auto; max-width: none; height: calc(100dvh - 32px - var(--safe-b)); margin: 0 0 0 12px; } .reel-sheet .sheet-head { grid-area: 1 / 2; padding: 8px 8px 0 12px; } .reel-sheet .reel-bar { grid-area: 2 / 2; align-self: center; padding: 0 12px; } .reel-sheet .sheet-foot { grid-area: 3 / 2; border: 0; padding: 0 14px calc(14px + var(--safe-b)) 12px; }
+}

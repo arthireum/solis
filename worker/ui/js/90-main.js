@@ -55,7 +55,7 @@ region('banner', null, () => {
 addEventListener('online', () => { for (const t of tasks) t.next = 0; redraw(); beat(); }); addEventListener('offline', () => redraw());
 
 /* ---------- keyboard ---------- */
-const KEYS = [['/', 'Search for a coin'], ['1 to 7', 'Switch screens'], ['B or S', 'Buy or sell side of the ticket'], ['J and K', 'Next or previous coin in the list'], ['[ and ]', 'Shorter or longer candles'], ['L', 'Watch this coin'], ['M', 'Market cap or price'], ['F', 'Full screen chart'], ['P', 'Next order preset'], ['I', 'Float instant trade over the chart'], ['U', 'Admin panel: pump or dump the chart'], ['Q W E R', 'Instant buy, amounts 1 to 4', 1], ['A S D F', 'Instant sell, amounts 1 to 4', 1], ['Z', 'Sell initials: get back what you put in', 1], ['?', 'Show this list']];
+const KEYS = [['/', 'Search for a coin'], ['1 to 7', 'Switch screens'], ['B or S', 'Buy or sell side of the ticket'], ['J and K', 'Next or previous coin in the list'], ['[ and ]', 'Shorter or longer candles'], ['L', 'Watch this coin'], ['M', 'Market cap or price'], ['F', 'Full screen chart'], ['P', 'Next order preset'], ['I', 'Float instant trade over the chart'], ['U', 'Admin panel'], ['Q W E R', 'Instant buy, amounts 1 to 4', 1], ['A S D F', 'Instant sell, amounts 1 to 4', 1], ['Z', 'Sell initials: get back what you put in', 1], ['?', 'Show this list']];
 act.keys = () => openSheet('keys', () => sheetFrame('Keyboard shortcuts', html`<div class="keys">${KEYS.map(([k, d, armed]) => html`<div class="kv"><span>${d}${armed ? html`<small>Only while instant trade floats over the chart</small>` : ''}</span><span>${k.split(' ').map(w => /^(to|or|and)$/.test(w) ? w + ' ' : html`<kbd>${w}</kbd> `)}</span></div>`)}</div>${prefs().hotkeys ? '' : html`<p class="why">Shortcuts are switched off in Preferences.</p>`}`));
 addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return act.find(); }
@@ -108,6 +108,7 @@ let curveFails = 0; every(12, () => curveFails < 3 && view('trade', 'trenches', 
 every(60, () => leader, () => { if (engine.snapshot()) save(); redraw('portfolio'); }, true);
 every(1, () => true, () => { redraw('status'); if (!DEMO && current()?.at && Date.now() - current().at >= Ledger.FRESH_MS) redraw('head','top','ticket','sheet'); });
 every(5, () => true, () => { Stream.sync(); setTitle(); redraw(); });
+every(1, () => DEMO, Crowd.tick, true); every(3, () => true, Calls.listen, true); every(2, () => leader, Crowd.moments, true);
 
 /* ---------- while you were away ---------- */
 // Orders cannot run while the page is closed. On return, past candles show whether a level was touched, so it is never a surprise.
@@ -123,7 +124,7 @@ every(20, () => leader && !!sol.price, async () => { if (!now.checked) { now.che
 addEventListener('pagehide', () => { engine.S.lastSeen = Date.now(); save(); flush(); });
 
 /* ---------- go ---------- */
-applyLook(); takeLead(); route(); startClock();
+applyLook(); firstLead(); route(); startClock();
 if (mode === 'offline') toast('Live feed unavailable', {detail: modeText('Using a separate demo with simulated prices.', 'Switched to the local price feed.'), kind: 'warn', ms:4800, do:['use-live','Retry']});
 if (firstVisit) setTimeout(offerPractice, 8500);
 document.addEventListener('visibilitychange', () => Stream.sync());

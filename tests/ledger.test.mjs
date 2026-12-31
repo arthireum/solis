@@ -308,3 +308,18 @@ test('Trading delay and accessibility choices survive validated backups', async 
   assert.equal(settings('0').reducedMotion, true);
   assert.equal(settings('3000').tapFX, false);
 });
+
+// Two open tabs, with the real hand-over code from 20-store.js and a small stand-in for the browser's locks.
+test('two open tabs: the one you use leads, one opened in the background waits', async () => {
+  const { readFileSync } = await import('node:fs'), code = readFileSync(new URL('../worker/ui/js/20-store.js', import.meta.url), 'utf8');
+  const part = code.slice(code.indexOf("let hold = 0;"), code.indexOf("document.addEventListener('visibilitychange'")), disk = { rev: 1, more: false };
+  const line = { holder: null, queue: [] }, rest = () => new Promise(r => setTimeout(r, 0));
+  const locks = { request(name, a, b) { const steal = !!a.steal, fn = b || a; return new Promise((_, no) => { const me = { no, fn }, start = () => { line.holder = me; fn(); }; if (steal) { const old = line.holder; line.holder = null; if (old) old.no(Object.assign(Error('stolen'), { name: 'AbortError' })); start(); } else if (!line.holder) start(); else line.queue.push(me); }); } };
+  const tab = hidden => { const on = {}, document = { hidden }, engine = { S: { ...disk } }; const make = new Function('KEY', 'navigator', 'document', 'engine', 'Ledger', 'addEventListener', 'readSaved', 'redraw', 'applyLook', 'flush', `let leader = true; ${part}; firstLead(); return { get leader() { return leader; } };`);
+    const it = make('k', { locks }, document, engine, { load: x => ({ ...x }) }, (n, f) => (on[n] ||= []).push(f), () => ({ ...disk }), () => {}, () => {}, () => {}); return { get leader() { return it.leader; }, touch: n => (on[n] || []).forEach(f => f({})), engine }; };
+  const front = tab(false); await rest(); assert.equal(front.leader, true);
+  const behind = tab(true); await rest(); assert.equal(behind.leader, false, 'a background tab must not take over'); assert.equal(front.leader, true, 'the tab in use keeps the lead');
+  Object.assign(disk, { rev: 5, more: true }); behind.touch('pointerdown'); assert.equal(behind.leader, true, 'touching a tab makes it lead at once'); assert.equal(behind.engine.S.more, true, 'with the newest state'); await rest(); assert.equal(front.leader, false);
+  front.touch('keydown'); assert.equal(front.leader, true); await rest(); assert.equal(behind.leader, false);
+  const newer = tab(false); await rest(); assert.equal(newer.leader, true, 'a tab opened in front leads'); assert.equal(front.leader, false);
+});

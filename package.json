@@ -1,6 +1,6 @@
 {
   "name": "solis-paper-terminal",
-  "version": "4.5.0",
+  "version": "4.6.0",
   "private": true,
   "type": "module",
   "engines": { "node": ">=18.17" },
@@ -8,7 +8,7 @@
     "dev": "node scripts/local-server.mjs",
     "demo": "node scripts/local-server.mjs --demo",
     "preview": "node scripts/demo/build-preview.mjs",
-    "test": "node --test tests/build.test.mjs tests/chart.test.mjs tests/ledger.test.mjs tests/display.test.mjs tests/server.test.mjs tests/site.test.mjs",
+    "test": "node --test tests/build.test.mjs tests/chart.test.mjs tests/crowd.test.mjs tests/ledger.test.mjs tests/display.test.mjs tests/server.test.mjs tests/site.test.mjs",
     "build": "node scripts/build.mjs",
     "site": "node scripts/build-site.mjs",
     "pages": "node scripts/build-site.mjs --pages --url https://arthireum.github.io/solis/",

@@ -23,6 +23,8 @@ export function practiceSource() {
   const api = text('api.js').replace('export default {', 'return {');
   return "(() => {\n'use strict';\n" + text('market.js') + '\n' +
     read('mock-market.mjs').replace(/^export /gm, '') + '\n' +
+    // The callers keep their names to themselves, because both files have helpers called the same.
+    'const { CALLERS, createCallouts } = (() => {\n' + read('callouts.mjs').replace(/^export /gm, '') + '\nreturn { CALLERS, createCallouts };\n})();\n' +
     read('practice.js').replace('//__local_api__', () => api) + '\n})();';
 }
 
