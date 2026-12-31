@@ -26,7 +26,7 @@ body:has(.chart-box.full) .instant { z-index: 52; }
 
 @media (max-width: 820px), (max-width: 1020px) and (max-height: 500px) {
   body:has(.admin-pill) { --lead: 70px; }
-  .admin-pill { position: relative; display: inline-flex; align-items: center; gap: 5px; margin-left: auto; min-height: 28px; padding: 0 11px 0 9px; border-radius: 15px; background: color-mix(in srgb, var(--violet) 17%, var(--surface)); color: var(--violet); font-size: 13.5px; font-weight: 700; touch-action: manipulation; } .admin-pill::after { content: ''; position: absolute; inset: -1px -10px -12px -8px; }
+  .admin-pill { position: relative; display: inline-flex; flex: none; align-items: center; gap: 5px; margin-left: auto; min-height: 28px; padding: 0 11px 0 9px; border-radius: 15px; background: color-mix(in srgb, var(--violet) 17%, var(--surface)); color: var(--violet); font-size: 13.5px; font-weight: 700; touch-action: manipulation; } .admin-pill:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--violet) 65%, transparent); outline-offset: 0; border-radius: 15px; } .admin-pill::after { content: ''; position: absolute; inset: -1px -10px -12px -8px; }
   /* low enough that the chart stays in view above it */
   .admin-sheet { max-height: min(58dvh, 520px); } .admin-sheet .sheet-head { padding-bottom: 6px; } .admin-sheet .sheet-head h2 { font-size: 18px; } .admin-sheet .sheet-head h2 span { font-size: 14px; font-weight: 600; margin-left: 5px; } .admin-sheet .sheet-body { gap: 8px; padding-top: 2px; grid-template-columns: minmax(0, 1fr); } .admin-sheet .ad-set { grid-template-columns: 48px minmax(0, 1fr); gap: 7px 9px; }
   .admin-sheet .four > button { min-height: 47px; font-size: 16px; border-radius: 10px; } .admin-sheet .four small { font-size: 12px; } .admin-sheet .seg > * { min-height: 34px; font-size: 13.5px; } .admin-sheet .seg small { font-size: 12px; } .admin-sheet .ad-set > span { font-size: 13px; } .admin-sheet .ad-exact :is(input, .btn) { min-height: 42px; font-size: 16px; border-radius: 10px; } .admin-sheet .ad-exact .btn { font-size: 14px; } .admin-sheet .ad-foot .btn { min-height: 40px; } .admin-sheet :is(.ad-note, .ad-foot small, .ad-now small) { font-size: 13px; }
@@ -46,3 +46,4 @@ body:has(.chart-box.full) .instant { z-index: 52; }
 .dock-tools .held { display: none; color: var(--accent); }
 @media (hover: hover) and (pointer: fine) { .dock-body:has(.tape-box:hover) .held { display: inline; } .dock-body:has(.tape-box:hover) .runs { display: none; } }
 .key.k-goal::before { content: ''; width: 23px; border-top: 2px dotted var(--violet); }
+@media (max-width: 350px) { .runbar .rb-count { display: none; } }

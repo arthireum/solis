@@ -6,6 +6,7 @@
 
 - The busiest coins trade 300 to 1,000 times a minute instead of under 100, and their charts move faster, up and down. The whole market makes about 21,000 trades a minute. It was 6,000.
 - Which coins are hot changes over time. Crowds arrive, pile in, take profit and leave. Whales, launches and panics each look different on the chart.
+- The volume shown for a coin adds up to what people really traded, within a few percent.
 - Trending mixes coins that have been around with coins that just launched.
 - A **flame** in the lists shows how many trades a minute a coin gets when everyone is in it. It works with live coins too.
 - Prices in the demo's lists update every second or two instead of every 9 seconds, and new launches show up within 8 seconds instead of 20 to 30. Point at the coin list or the trades and they hold still, so nothing jumps away under your mouse.
@@ -24,6 +25,7 @@
 
 - After refreshing the page on a coin, the demo chart often stood still and only caught up every few seconds. It now follows every trade from the start.
 - Refreshing the offline demo on a coin squeezed hundreds of hair-thin candles into the chart. It now opens at the normal zoom.
+- On a phone, a very large profit was cut off in the position strip. It now gets the most room.
 
 ## 4.4.0
 

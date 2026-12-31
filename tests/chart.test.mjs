@@ -85,6 +85,22 @@ test('candles, quotes and trades tell the same story, and volume rolls forward s
     for (let i = 1; i <= 12; i++) { s.to(now0 + i * 3000); const q = s.m.pair(c), last = every(s.m, c, now0 - minutes(1), now0 + i * 3000).at(-1), bar = s.m.candles(c, 60000, 2).sort((a, b) => b[0] - a[0])[0]; near(Number(q.priceUsd) / last.price, 1, pool ? 1e-9 : 1e-4); near(bar[4] / last.price, 1, pool ? 1e-9 : 1e-4); if (pool) assert.ok(Math.abs(q.volume.h24 / was.volume.h24 - 1) < .002, 'a day of volume cannot jump in three seconds'); was = q; }
   }
 });
+test('24h volume is what was really traded, and it never jumps', () => {
+  const { m, to } = market(), young = [...m.coins.values()].filter(c => !c.curve && now0 - c.created > 3 * 3600e3 && now0 - c.created < 23 * 3600e3).slice(0, 4), volume = c => m.pair(c).volume.h24, paid = (c, a, b) => m.trades(c, a, b, 1e9).reduce((s, t) => s + t.usd, 0);
+  assert.ok(young.length > 2, 'coins less than a day old: ' + young.length);
+  for (const c of young) near(volume(c) / paid(c, c.created, now0), 1, .12);
+  for (const c of young) { to(now0); let last = volume(c); for (let k = 1; k <= 60; k++) { const t = now0 + k * 10000; to(t); const v = volume(c), step = Math.abs(v - last); assert.ok(step < 4 * paid(c, t - 90000, t) + .004 * v, `${c.symbol}: 24h volume went from ${last.toFixed(0)} to ${v.toFixed(0)} in ten seconds`); last = v; } }
+});
+
+test('a command adds the volume of its own trades, and none before they happen', () => {
+  const start = now0 + 20400; // somewhere inside a minute, because minutes are added up one by one
+  for (const x of [5, 20000, .2]) for (const i of [0, 3, 9]) {
+    const { m, to } = market(); to(start); const c = [...m.coins.values()].filter(y => !y.curve)[i], volume = () => m.pair(c).volume, before = volume(), o = m.send(c.pool, { type: 'run', x, ms: 10000, then: 'hold' });
+    for (const ms of [0, 300, 599]) { to(start + ms); const v = volume(); for (const w of ['m5', 'h1', 'h24']) near(v[w] / before[w], 1, .01); }
+    to(o.at + 20000); const s = m.story(c.pool, start); near((volume().h1 - before.h1) / (s.bought + s.sold), 1, .35);
+  }
+});
+
 test('a launch that sells out its curve becomes a normal pool, and keeps its address', () => {
   const s = market(), grads = s.m.graduates(); assert.ok(grads.length >= 2, 'nobody graduates');
   for (const c of grads) { const p = s.m.pair(c); assert.equal(p.dexId, 'pumpswap'); assert.ok(p.liquidity.usd > 5000); assert.equal(s.m.byPool(c.pool), c); s.to(c.grad - 5000); assert.equal(s.m.pair(c).dexId, 'pumpfun'); assert.equal(s.m.pair(c).liquidity, undefined); assert.ok(s.m.progress(c, c.grad - 5000) > .8); s.to(now0); }

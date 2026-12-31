@@ -733,8 +733,10 @@ button.have:hover { color:var(--accent); }
   /* name, price */
   #v-trade { gap: 10px; padding: 0; } #tk-head { order: 1; position: relative; z-index: 4; border: 0; container-type: normal; padding-top: var(--safe-t); }
   #tk-head::before { content: ''; position: absolute; inset: 0 0 -140px; z-index: -1; pointer-events: none; opacity: .5; background: radial-gradient(90% 100% at 12% 0, var(--glow, transparent), transparent 72%); } #tk-head:has(.tkp-price.up) { --glow: var(--up-soft); } #tk-head:has(.tkp-price.down) { --glow: var(--down-soft); }
-  .tkp-bar { display: flex; align-items: center; height: var(--head); padding: 0 4px; } .tkp-bar .ghost { width: 37px; height: 40px; } .tkp-bar .pic { margin: 0 9px 0 1px; } .tkp-name { flex: 1; min-width: 0; line-height: 1.2; } .tkp-name b { font-size: 17px; letter-spacing: -.02em; } .tkp-name b, .tkp-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tkp-bar .market-mode { padding: 4px 7px; font-size: 12px; gap: 5px; background: var(--raise); }  .tkp-bar .market-mode .i:last-child { display: none; } .tk-row { padding: 6px var(--gut); }
+  .tkp-bar { display: flex; align-items: center; height: var(--head); padding: 0 4px; } .tkp-bar .ghost { width: 37px; height: 40px; } .tkp-bar .pic { margin: 0 9px 0 1px; } .tkp-name { flex: 1; min-width: 0; padding-right: 8px; line-height: 1.2; } .tkp-name b { font-size: 17px; letter-spacing: -.02em; } .tkp-name b, .tkp-name small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tkp-bar .market-mode { padding: 4px 7px; font-size: 12px; gap: 5px; background: var(--raise); }  .tkp-bar .market-mode .i:last-child { display: none; } .tk-row { padding: 6px var(--gut); }
   .tkp-price { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 3px 10px; min-height: var(--lead); padding: 0 var(--gut); } .tkp-price > div:first-child { display: contents; } .reading { justify-self: start; font-size: 37px; font-weight: 720; line-height: 1; letter-spacing: -.045em; white-space: nowrap; } .tkp-sub { display: flex; align-items: center; gap: 0 12px; grid-column: 1 / -1; grid-row: 2; font-weight: 650; font-size: 13.5px; white-space: nowrap; } .tkp-sub small { font-weight: 500; }
+  /* What does not fit moves to a second line, which is not shown. The last one goes first. */
+  .tkp-gains { display: flex; flex-wrap: wrap; gap: 0 12px; flex: 1 1 auto; min-width: 0; height: 20px; line-height: 20px; overflow: hidden; }
   .unit-seg { flex: none; border-radius: 11px; padding: 3px; } .seg.tight.unit-seg > * { min-height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
   .tkp-facts { order: 3; display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 2px var(--gut); } .tkp-facts dt { font-size: 12px; color: var(--ink-3); } .tkp-facts dd { margin: 0; font-size: 14.5px; font-weight: 650; white-space: nowrap; } .tkp-facts > div:last-child { text-align: right; }
 
@@ -750,7 +752,7 @@ button.have:hover { color:var(--accent); }
 
   /* one tap trades, always under the thumb */
   .trade-bar { display: grid; gap: 7px; position: fixed; inset: auto 0 calc(var(--tabs) + var(--safe-b)); z-index: 34; padding: 9px 12px; border-radius: 18px 18px 0 0; background: var(--surface); box-shadow: 0 -1px 0 var(--line), 0 -14px 30px rgb(0 0 0 / .28); }
-  .tally { display: grid; grid-template-columns: 4fr minmax(0, 1fr); gap: 0; } .tally button { padding: 0; border-radius: 0; background: none; } .tally button:hover:enabled { background: none; } .tally button + button { border-left: 1px solid var(--line-2); } .tally span + span { border-color: transparent; } .tally small { font-size: 11.5px; } .tally b { font-size: 15px; } .tally .note { display: none; } .tally small:not(.note) i { display: inline; }
+  .tally { display: grid; grid-template-columns: 4fr minmax(0, 1fr); gap: 0; } .tally button { padding: 0; border-radius: 0; background: none; } .tally button:hover:enabled { background: none; } .tally button + button { border-left: 1px solid var(--line-2); } .tally [data-a=hold-look] { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.36fr); } /* profit has the longest numbers */ .tally span + span { border-color: transparent; } .tally small { font-size: 11.5px; } .tally b { font-size: 15px; } .tally .note { display: none; } .tally small:not(.note) i { display: inline; }
   .tb-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; gap: 6px; } .tb-row.one { grid-template-columns: 1fr; } .tb-row > button { min-height: 43px; border-radius: 12px; font-size: 15.5px; font-weight: 720; text-align: center; display: grid; place-items: center; touch-action: manipulation; white-space: nowrap; } .tb-row > .btn { font-size: 16px; min-height: 43px; }
   .tb-row .b { background: var(--up-soft); color: var(--up); } .tb-row .s { background: var(--down-soft); color: var(--down); } .tb-row .b:active:enabled { background: var(--up); color: var(--up-ink); } .tb-row .s:active:enabled { background: var(--down); color: var(--down-ink); } .tb-row .tb-edit { background: var(--raise); color: var(--ink-3); } .tb-row .tb-init { background: var(--accent-soft); color: var(--accent); font-size: 14.5px; } .tb-row .tb-init:active:enabled { background: var(--accent); color: var(--accent-ink); } .tb-row .tb-init.dim { background: var(--raise); color: var(--ink-3); } .tb-row.busy > button { animation: busy .7s ease-in-out infinite alternate; } @keyframes busy { to { opacity: .45; } }
 
@@ -766,14 +768,15 @@ button.have:hover { color:var(--accent); }
   .toast.paper > div:not([class]) { display: flex; align-items: baseline; gap: 7px; overflow: hidden; } .toast.paper :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .toast.paper > div:not([class]) > b { flex: none; max-width: 60%; font-size: 15px; } .toast.paper small { font-size: 13.5px; } .toast.paper:has([data-a=share]) small:not(.slip-pnl small) { display: none; } .toast.paper:has([data-a=share]) > div:not([class]) > b { max-width: 100%; } .toast.paper .slip-pnl { display: flex; align-items: baseline; gap: 6px; } .toast.paper .slip-pnl b { font-size: 15.5px !important; }
 }
 @media (max-width: 384px) { .tkp-bar .ghost { width: 33px; } .tb-row { gap: 5px; grid-template-columns: repeat(4, minmax(0, 1fr)) 40px; } .tb-row > button { font-size: 14.5px; } .chart-bar .ghost, .chart-bar .tool { width: 32px; } }
-@media (max-width: 350px) { .tally small { font-size: 10px; letter-spacing: -.02em; } .reading { font-size: 31px; } .tkp-sub { font-size: 12px; gap: 0 8px; } .tkp-sub > :nth-child(3) { display: none; } .tkp-bar [data-a=find] { display: none; } .seg.tight.unit-seg > * { padding: 0 9px; } .tally b { font-size: 13.5px; } .tally small { font-size: 10.5px; } .chart-bar .frames > * { font-size: 12px; } }
+@media (max-width: 350px) { .tally small { font-size: 10px; letter-spacing: -.02em; } .reading { font-size: 31px; } .tkp-sub { font-size: 12px; } .tkp-gains { gap: 0 8px; } .tkp-bar [data-a=find] { display: none; } .seg.tight.unit-seg > * { padding: 0 9px; } .tally b { font-size: 13px; letter-spacing: -.02em; } .tally small { font-size: 10.5px; } .tally span { padding: 0 1px; } .chart-bar .frames > * { font-size: 12px; } }
 
+@media (max-width: 420px) { .tkp-gains .from { display: none; } } @media (min-width: 351px) and (max-width: 380px) { .tkp-sub { font-size: 13px; } .tkp-gains { gap: 0 10px; } }
 /* On its side: the price joins the name bar, the chart takes the left, the buttons stack on the right. */
 @media (min-width: 560px) and (max-width: 1020px) and (max-height: 500px) {
   :root { --head: 48px; --side: 236px; } body[data-view=trade] { padding-bottom: calc(var(--tabs) + 10px + var(--safe-b)); }
-  #tk-head { display: flex; align-items: center; height: calc(var(--head) + var(--safe-t)); padding-inline: 6px; } .tkp-bar { display: contents; } .tkp-name { flex: 0 1 auto; max-width: 118px; } .tkp-bar .pic { margin-right: 8px; } .tkp-bar .market-mode { margin-left: auto; order: 2; } .tkp-bar > .ghost ~ .ghost { order: 3; } .tkp-price { order: 1; display: flex; min-height: 0; padding: 0 0 0 14px; gap: 12px; } .reading { font-size: 25px; } .tkp-price .unit-seg { order: 3; } .tkp-sub > :nth-child(n+3) { display: none; } .seg.tight.unit-seg > * { min-height: 28px; }
+  #tk-head { display: flex; align-items: center; height: calc(var(--head) + var(--safe-t)); padding-inline: 6px; } .tkp-bar { display: contents; } .tkp-name { flex: 0 1 auto; max-width: 118px; } .tkp-bar .pic { margin-right: 8px; } .tkp-bar .market-mode { margin-left: auto; order: 2; } .tkp-bar > .ghost ~ .ghost { order: 3; } .tkp-price { order: 1; display: flex; min-height: 0; padding: 0 0 0 14px; gap: 12px; } .reading { font-size: 25px; } .tkp-price .unit-seg { order: 3; } .tkp-gains > :nth-child(n+3) { display: none; } .seg.tight.unit-seg > * { min-height: 28px; }
   #v-trade > .center > *, #v-trade > .side > * { margin-right: var(--side); } #tk-head { margin-right: 0 !important; } .chart-box:not(.full) .chart-stage { height: max(150px, calc(100dvh - var(--safe-t) - var(--safe-b) - var(--head) - var(--frames) - var(--tabs) - 4px)); } .chart-box.full { margin-right: 0 !important; inset: 0 calc(var(--side) + var(--safe-r)) 0 0; padding-bottom: var(--safe-b); } body:has(.trade-bar[hidden]) .chart-box.full { right: 0; } body:has(.chart-box.full) .trade-bar { inset: 0 0 0 auto; width: calc(var(--side) + var(--safe-r)); padding: calc(10px + var(--safe-t)) calc(10px + var(--safe-r)) calc(10px + var(--safe-b)) 10px; border-radius: 0; }
-  .trade-bar { inset: calc(var(--head) + var(--safe-t)) var(--safe-r) calc(var(--tabs) + var(--safe-b)) auto; width: var(--side); grid-template-columns: minmax(0, 1fr); align-content: start; border-radius: 16px 0 0 0; padding: 10px; overflow: hidden auto; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); } .tally { grid-template-columns: 2fr 1fr; } .tally button:first-child span:nth-child(-n+2) { display: none; } .tb-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tb-row :is(.tb-edit, .tb-init) { grid-column: span 2; } .tb-row > button { min-height: min(40px, 10.4dvh); }
+  .trade-bar { inset: calc(var(--head) + var(--safe-t)) var(--safe-r) calc(var(--tabs) + var(--safe-b)) auto; width: var(--side); grid-template-columns: minmax(0, 1fr); align-content: start; border-radius: 16px 0 0 0; padding: 10px; overflow: hidden auto; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); } .tally { grid-template-columns: 2fr 1fr; } .tally button:first-child span:nth-child(-n+2) { display: none; } .tally [data-a=hold-look] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr); } .tb-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tb-row :is(.tb-edit, .tb-init) { grid-column: span 2; } .tb-row > button { min-height: min(40px, 10.4dvh); }
   .replay { position: fixed; inset: calc(var(--head) + var(--safe-t)) var(--safe-r) calc(var(--tabs) + var(--safe-b)) auto; width: var(--side); z-index: 34; flex-direction: column; align-items: stretch; flex-wrap: nowrap; overflow: hidden auto; border-radius: 16px 0 0 0; } .replay .replay-row { flex-wrap: wrap; } .replay .replay-row:nth-child(2) { display: flex; } .replay .four { width: 100%; } .replay .four > * { min-height: 34px; } .replay .score { margin: 0; } .chart-box.full .replay { inset: 0 0 0 auto; width: calc(var(--side) + var(--safe-r)); }
   .toasts { inset: calc(3px + var(--safe-t)) calc(6px + var(--safe-r)) auto auto; width: 390px; margin: 0; }
 }
@@ -820,7 +823,7 @@ body:has(.chart-box.full) .instant { z-index: 52; }
 
 @media (max-width: 820px), (max-width: 1020px) and (max-height: 500px) {
   body:has(.admin-pill) { --lead: 70px; }
-  .admin-pill { position: relative; display: inline-flex; align-items: center; gap: 5px; margin-left: auto; min-height: 28px; padding: 0 11px 0 9px; border-radius: 15px; background: color-mix(in srgb, var(--violet) 17%, var(--surface)); color: var(--violet); font-size: 13.5px; font-weight: 700; touch-action: manipulation; } .admin-pill::after { content: ''; position: absolute; inset: -1px -10px -12px -8px; }
+  .admin-pill { position: relative; display: inline-flex; flex: none; align-items: center; gap: 5px; margin-left: auto; min-height: 28px; padding: 0 11px 0 9px; border-radius: 15px; background: color-mix(in srgb, var(--violet) 17%, var(--surface)); color: var(--violet); font-size: 13.5px; font-weight: 700; touch-action: manipulation; } .admin-pill:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--violet) 65%, transparent); outline-offset: 0; border-radius: 15px; } .admin-pill::after { content: ''; position: absolute; inset: -1px -10px -12px -8px; }
   /* low enough that the chart stays in view above it */
   .admin-sheet { max-height: min(58dvh, 520px); } .admin-sheet .sheet-head { padding-bottom: 6px; } .admin-sheet .sheet-head h2 { font-size: 18px; } .admin-sheet .sheet-head h2 span { font-size: 14px; font-weight: 600; margin-left: 5px; } .admin-sheet .sheet-body { gap: 8px; padding-top: 2px; grid-template-columns: minmax(0, 1fr); } .admin-sheet .ad-set { grid-template-columns: 48px minmax(0, 1fr); gap: 7px 9px; }
   .admin-sheet .four > button { min-height: 47px; font-size: 16px; border-radius: 10px; } .admin-sheet .four small { font-size: 12px; } .admin-sheet .seg > * { min-height: 34px; font-size: 13.5px; } .admin-sheet .seg small { font-size: 12px; } .admin-sheet .ad-set > span { font-size: 13px; } .admin-sheet .ad-exact :is(input, .btn) { min-height: 42px; font-size: 16px; border-radius: 10px; } .admin-sheet .ad-exact .btn { font-size: 14px; } .admin-sheet .ad-foot .btn { min-height: 40px; } .admin-sheet :is(.ad-note, .ad-foot small, .ad-now small) { font-size: 13px; }
@@ -840,6 +843,7 @@ body:has(.chart-box.full) .instant { z-index: 52; }
 .dock-tools .held { display: none; color: var(--accent); }
 @media (hover: hover) and (pointer: fine) { .dock-body:has(.tape-box:hover) .held { display: inline; } .dock-body:has(.tape-box:hover) .runs { display: none; } }
 .key.k-goal::before { content: ''; width: 23px; border-top: 2px dotted var(--violet); }
+@media (max-width: 350px) { .runbar .rb-count { display: none; } }
 
 /* 9-display.css */
 /* Screen privacy and April Fools share controls in the market picker and Preferences. */
@@ -1739,13 +1743,13 @@ function createMockMarket({ now = () => Date.now(), epoch = Date.now(), outages 
     const u = (t - c.created) / (c.due - c.created), x = -Math.log(1 - rush * SALE / TOK0); if (u < 1) return under(x + (TOP - x) * Math.pow(u, .7 + .8 * h(44)) + lift / 2 * (1 - u), 1.335, .085);
     const v = t - c.due; return TOP - (.08 + .45 * h(45)) * (1 - Math.exp(-v / ((4 + 30 * h(46)) * MIN))) + (c.vol * (wave(c, t) - (c.zero ??= wave(c, c.due))) + lift * Math.min(1, v / MIN)) / 2;
   }
-  const driftAt = (c, t) => { mood(c, t); return drift(c, t, M.lift); };
+  const driftAt = (c, t) => { mood(c, t); return drift(c, t, M.lift); }, lowest = (c, r) => c.curve ? over(r, 0, .012) : over(r, c.floor ??= Math.log(Math.sqrt(c.base) * c.share / 2), .1);
 
   // The path at the start of second b, as r. For a pool that is half the log of the price, for a launch the log of how much of its curve is left.
   function path(c, b) {
     const memo = c.path ??= { tag: new Float64Array(16).fill(-1), r: new Float64Array(16) }, m = b & 15; if (memo.tag[m] === b) return memo.r[m];
     if (c.orders) mood(c, b * BEAT); const hold = c.orders ? holdOf(c) : c.hold, q = hold > 1 ? Math.floor(b / hold) * hold : b, t = Math.max(c.created, q * BEAT), mine = c.orders && t > c.orders[0].at; if (!c.orders || q !== b) mood(c, t); const { wild } = M, d = drift(c, t, M.lift), small = ripple(c, t, wild) / 2 + jitter(c, q, wild) + whales(c, t), level = d + (mine ? held(c, t, d) : 0);
-    const r = c.curve ? over(level + small * Math.min(1, Math.max(0, level) / .07), 0, .012) : over(level + small, c.floor ??= Math.log(Math.sqrt(c.base) * c.share / 2), .1);
+    const r = lowest(c, c.curve ? level + small * Math.min(1, Math.max(0, level) / .07) : level + small);
     memo.tag[m] = b; memo.r[m] = r; return r;
   }
 
@@ -1829,29 +1833,32 @@ function createMockMarket({ now = () => Date.now(), epoch = Date.now(), outages 
   const capAt = (c, t) => priceAt(c, t) * 1e9;
 
   /* ---------- totals ----------
-   * Dollars, trades and buys in the window that ends at t, added up from fixed points in time so they roll forward smoothly. The first
-   * minutes of a coin are nothing like the rest, so those are counted closely, and so is everything the control panel stirred up. */
+   * Dollars, trades and buys in the window that ends at t, added up from fixed points in time. So the past never changes its mind, and a
+   * total grows as fast as people trade. The first minutes of a coin are nothing like the rest, so those are counted closely, and so is
+   * everything the control panel stirred up. */
   // Trades a second, once the ones that would have changed nothing are left out.
   const countOf = (rate, hold) => rate >= 2 ? rate : hold === 1 ? Math.max(1, rate) : rate < 1 ? 1 / hold : 2 * (rate - 1) + (2 - rate) / hold;
   const whaleShare = c => (.4 + .5 * Math.min(1, M.heat)) * c.splash * .33 * (1 + .5 * M.heat) * (c.curve ? .5 : 1) / c.tide * BEAT;
   function flowAt(c, step, j) { // per millisecond, around the moment j * step
-    const memo = c.rates ??= new Map(), id = step * 1e9 + j, had = memo.get(id); if (had) return had; const u = j * step; if (memo.size > 400) memo.clear(); let x = [0, 0, 0];
-    if (u > c.created) { crowd(c, u); const { bite, buys } = C, rate = countOf(C.rate, holdOf(c)), big = whaleShare(c), r = path(c, Math.floor(u / BEAT)), known = .5 + (buys - .5) * Math.min(1, Math.max(.15, (rate - 1) / 3)); x = [(Math.min(most(c, r), rate * bite) + big) * thin(c, r) * sideOf(c, r, u) / BEAT, rate / BEAT, rate * known / BEAT]; }
+    const memo = c.rates ??= new Map(), id = step * 1e9 + j, had = memo.get(id); if (had) return had; const u = j * step; if (memo.size > 1600) memo.clear(); let x = [0, 0, 0];
+    if (u > c.created) { crowd(c, u); const { bite, buys } = C, rate = countOf(C.rate, holdOf(c)), big = whaleShare(c), r = c.orders ? path(c, Math.floor(u / BEAT)) : lowest(c, drift(c, u, M.lift)), known = .5 + (buys - .5) * Math.min(1, Math.max(.15, (rate - 1) / 3)); x = [(Math.min(most(c, r), rate * bite) + big) * thin(c, r) * sideOf(c, r, u) / BEAT, rate / BEAT, rate * known / BEAT]; }
     memo.set(id, x); return x;
   }
   function window(c, t, w) {
-    const out = [0, 0, 0], add = (x, k) => { out[0] += x[0] * k; out[1] += x[1] * k; out[2] += x[2] * k; }, slide = (step, parts, end) => { const at = end / step - .5, q = Math.floor(at), f = at - q; for (let i = 0; i <= parts; i++) add(flowAt(c, step, q + 1 - i), (i === 0 ? f : i === parts ? 1 - f : 1) * step); };
-    if (c.created <= t - w) { const parts = w <= 5 * MIN ? 15 : w <= HOUR ? 20 : 36; slide(w / parts, parts, t); return out; }
-    const age = t - c.created, dawn = Math.min(age, 6 * MIN), first = age > 40000 ? c.opening ??= tally(c, c.created, c.created + 40000) : tally(c, c.created, t); add([first.usd, first.n, first.up], 1); if (dawn > 40000) for (let i = 0, parts = Math.ceil((dawn - 40000) / 10000), step = (dawn - 40000) / parts; i < parts; i++) add(flowAt(c, 10000, Math.floor((c.created + 40000 + (i + .5) * step) / 10000)), step);
-    if (age > dawn) { const parts = Math.min(40, Math.ceil((age - dawn) / MIN)), step = (age - dawn) / parts; for (let i = 0; i < parts; i++) add(flowAt(c, MIN, Math.floor((c.created + dawn + (i + .5) * step) / MIN)), step); }
-    return out;
+    const out = [0, 0, 0], add = (x, k) => { out[0] += x[0] * k; out[1] += x[1] * k; out[2] += x[2] * k; };
+    const grid = (step, from, to) => { for (let j = Math.round(from / step); (j - .5) * step < to; j++) { const k = Math.min(to, (j + .5) * step) - Math.max(from, (j - .5) * step); if (k > 0) add(flowAt(c, step, j), k); } };
+    if (c.created <= t - w) { grid(w <= 5 * MIN ? 20000 : 3 * MIN, t - w, t); return out; }
+    const age = t - c.created, dawn = Math.min(age, 6 * MIN), first = age > 40000 ? c.opening ??= tally(c, c.created, c.created + 40000) : tally(c, c.created, t); add([first.usd, first.n, first.up], 1);
+    if (dawn > 40000) grid(10000, c.created + 40000, c.created + dawn); if (age > dawn) grid(MIN, c.created + dawn, Math.min(t, c.created + HOUR)); if (age > HOUR) grid(3 * MIN, c.created + HOUR, t); return out;
   }
   // The same coin if nobody had touched the control panel.
   const alone = c => c.twin ??= Object.assign(Object.create(c), { orders: null, path: null, ring: null, rates: null, twin: null, opening: null, sums: null, bars: null });
   const around = (c, from, to) => { const x = [0, 1, 2].map(i => flowAt(c, 20000, Math.floor(from / MIN) * 3 + i)); return [0, 1, 2].map(k => (x[0][k] + x[1][k] + x[2][k]) / 3 * (to - from)); };
-  function stirred(c, m, end) { // what the commands added to minute m
-    const memo = c.more ??= new Map(), had = memo.get(m); if (had) return had; const from = m * MIN, to = Math.min(from + MIN, end), close = c.orders.some(o => o.type !== 'crowd' && o.at < to && o.at + lengthOf(o) + MIN > from), sum = close ? tally(c, from, to) : null;
-    const calm = around(alone(c), from, to), real = sum ? [sum.usd, sum.n, sum.up] : around(c, from, to), x = real.map((v, i) => v - calm[i]); if (from + MIN <= end) memo.set(m, x); return x;
+  function stirred(c, m, end) { // what the commands added to minute m, up to end
+    const memo = c.more ??= new Map(), had = memo.get(m); if (had) return had; const from = m * MIN, to = Math.min(from + MIN, end), twin = alone(c);
+    // Around a command every trade is counted, in the coin and in the one nobody touched. Nothing counts before it has happened.
+    const close = c.orders.some(o => o.at < from + MIN && (o.type === 'crowd' ? o.at >= from : o.at + lengthOf(o) + MIN > from)), sum = x => { if (!close) return around(x, from, to); const { usd, n, up } = tally(x, from, to); return [usd, n, up]; };
+    const calm = sum(twin), x = sum(c).map((v, i) => v - calm[i]); if (from + MIN <= end) memo.set(m, x); return x;
   }
   function totals(c, t, w) {
     t = Math.floor(t / BEAT) * BEAT; const memo = c.sums?.t === t ? c.sums : c.sums = { t }; if (memo[w]) return memo[w]; if (!c.orders) return memo[w] = window(c, t, w);
@@ -4516,7 +4523,7 @@ region('head', ['trade'], () => {
   const x = onScreen(), el = $('tk-head'); if (!x) return paint(el,html`<div class="tk-row">${phone.matches ? html`<button class="ghost" data-a="back" aria-label="Back">${icon('back')}</button>` : ''}${!lists.trending?.error ? html`<span class="spin"></span>` : icon('plug')}<span class="mute">${lists.trending?.error ? 'Market data unavailable' : 'Loading market data…'}</span><button class="link" data-a="find">Search</button>${phone.matches ? marketButton() : ''}</div>`);
   const f = factsOf(x), old = !x.at || Date.now() - x.at > Ledger.FRESH_MS, holders = f.jup?.holders ?? f.gecko?.holders, tf = x.tf || {};
   if (phone.matches) return paint(el, html`<div class="tkp-bar"><button class="ghost" data-a="back" aria-label="Back">${icon('back')}</button>${coinPic(x, 34, x.curve?.progress)}<div class="tkp-name"><b>${ticker(x) || 'Unknown'}</b><small>${coinName(x) || venue(x)}</small></div>${marketButton()}<button class="ghost" data-a="find" aria-label="Search">${icon('search')}</button>${starBtn(x)}<button class="ghost" data-a="coin-more" aria-label="More">${icon('dots')}</button></div>
-    <div class="tkp-price ${ptone(tf.h1?.change)}"><div><button data-a="unit" class="reading wide" aria-label="Switch between market cap and price">${headline(x)}</button><div class="tkp-sub"><span class="${ptone(tf.h1?.change)}">${pct(tf.h1?.change)} <small>1h</small></span><span class="${ptone(tf.h24?.change)}">${pct(tf.h24?.change)} <small>24h</small></span>${old ? html`<span class="tag warn">${x.at ? 'Price ' + ago(x.at) + ' old' : 'No price'}</span>` : fromYou(x) || html`<span class="mute">${byCap(x) ? price(x.price) : money(x.cap) + ' MC'}</span>`}${DEMO ? html`<button class="admin-pill" data-a="admin">${icon('rocket')}Admin</button>` : ''}</div></div>${unitSeg()}</div>`);
+    <div class="tkp-price ${ptone(tf.h1?.change)}"><div><button data-a="unit" class="reading wide" aria-label="Switch between market cap and price">${headline(x)}</button><div class="tkp-sub"><div class="tkp-gains"><span class="${ptone(tf.h1?.change)}">${pct(tf.h1?.change)} <small>1h</small></span><span class="${ptone(tf.h24?.change)}">${pct(tf.h24?.change)} <small>24h</small></span>${old ? html`<span class="tag warn">${x.at ? 'Price ' + ago(x.at) + ' old' : 'No price'}</span>` : fromYou(x, html`<span class="from">from </span>you`) || html`<span class="mute">${byCap(x) ? price(x.price) : money(x.cap) + ' MC'}</span>`}</div>${DEMO ? html`<button class="admin-pill" data-a="admin">${icon('rocket')}Admin</button>` : ''}</div></div>${unitSeg()}</div>`);
   const change = tf.h24?.change;
   const venueAge = x.created ? ago(x.created) : '';
   paint(el,html`<div class="tk-row" data-k="${x.pool}">
@@ -4960,7 +4967,7 @@ const Admin = (() => {
     el.hidden = !(x && (picking || !shown && (r || fresh))); if (el.hidden) { covers = null; return; }
     if (picking) { covers = null; return paint(el, html`${icon('target')}<b>Tap the chart where the price should go</b><button class="btn small" data-a="admin-unpick">Cancel</button>`); }
     if (r) paint(el, html`<i class="ad-fill ${r.phase === 'back' ? (r.up ? 'down' : 'up') : r.phase === 'reset' ? '' : r.up ? 'up' : 'down'}" style="transform:scaleX(${r.done.toFixed(3)})"></i><b>${doing(r)}</b><span>${wait(r.left)}</span><button class="btn small" data-a="admin-stop">Stop</button>`);
-    else paint(el, html`<b>${ended(e)}</b><span>${count(e.sum.trades)} trades</span><button class="btn small" data-a="admin">Panel</button>`);
+    else paint(el, html`<b>${ended(e)}</b><span class="rb-count">${count(e.sum.trades)} trades</span><button class="btn small" data-a="admin">Panel</button>`);
     measure(el);
   });
 

@@ -56,7 +56,7 @@ Three things work differently without a server:
 
 ## Reading the chart
 
-- **Your own trades are part of the chart.** A buy lifts the newest candle by what the pool's formula gives for that amount, and a sale drops it. The bigger the order and the thinner the pool, the bigger the candle. **B** and **S** bubbles mark your fills, and the words "from you" show how much of the price is your own doing. The move fades as other people trade.
+- **Your own trades are part of the chart.** A buy lifts the newest candle by what the pool's formula gives for that amount, and a sale drops it. The bigger the order and the thinner the pool, the bigger the candle. **B** and **S** bubbles mark your fills, and "from you" (just "you" on a narrow phone) shows how much of the price is your own doing. The move fades as other people trade.
 - **Avg entry** is the orange line: what you paid per coin on average, fees included. **Avg exit** is the light line: what you got per coin for the part you sold. The label on each shows your profit or loss, and the area between your entry and the price is green while you are up and red while you are down.
 - **TP, SL, trailing stops, limit orders and alerts** each have a line with a label. Drag the label to move it, or press its × to remove it.
 - **DEV** marks a trade by the wallet that launched the coin. **ATH** is the highest price the coin has reached. The small timer under the price shows when the next candle starts. **Display** turns any of these on or off.

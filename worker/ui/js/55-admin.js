@@ -113,7 +113,7 @@ const Admin = (() => {
     el.hidden = !(x && (picking || !shown && (r || fresh))); if (el.hidden) { covers = null; return; }
     if (picking) { covers = null; return paint(el, html`${icon('target')}<b>Tap the chart where the price should go</b><button class="btn small" data-a="admin-unpick">Cancel</button>`); }
     if (r) paint(el, html`<i class="ad-fill ${r.phase === 'back' ? (r.up ? 'down' : 'up') : r.phase === 'reset' ? '' : r.up ? 'up' : 'down'}" style="transform:scaleX(${r.done.toFixed(3)})"></i><b>${doing(r)}</b><span>${wait(r.left)}</span><button class="btn small" data-a="admin-stop">Stop</button>`);
-    else paint(el, html`<b>${ended(e)}</b><span>${count(e.sum.trades)} trades</span><button class="btn small" data-a="admin">Panel</button>`);
+    else paint(el, html`<b>${ended(e)}</b><span class="rb-count">${count(e.sum.trades)} trades</span><button class="btn small" data-a="admin">Panel</button>`);
     measure(el);
   });
 

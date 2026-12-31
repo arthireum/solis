@@ -277,13 +277,13 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
     const u = (t - c.created) / (c.due - c.created), x = -Math.log(1 - rush * SALE / TOK0); if (u < 1) return under(x + (TOP - x) * Math.pow(u, .7 + .8 * h(44)) + lift / 2 * (1 - u), 1.335, .085);
     const v = t - c.due; return TOP - (.08 + .45 * h(45)) * (1 - Math.exp(-v / ((4 + 30 * h(46)) * MIN))) + (c.vol * (wave(c, t) - (c.zero ??= wave(c, c.due))) + lift * Math.min(1, v / MIN)) / 2;
   }
-  const driftAt = (c, t) => { mood(c, t); return drift(c, t, M.lift); };
+  const driftAt = (c, t) => { mood(c, t); return drift(c, t, M.lift); }, lowest = (c, r) => c.curve ? over(r, 0, .012) : over(r, c.floor ??= Math.log(Math.sqrt(c.base) * c.share / 2), .1);
 
   // The path at the start of second b, as r. For a pool that is half the log of the price, for a launch the log of how much of its curve is left.
   function path(c, b) {
     const memo = c.path ??= { tag: new Float64Array(16).fill(-1), r: new Float64Array(16) }, m = b & 15; if (memo.tag[m] === b) return memo.r[m];
     if (c.orders) mood(c, b * BEAT); const hold = c.orders ? holdOf(c) : c.hold, q = hold > 1 ? Math.floor(b / hold) * hold : b, t = Math.max(c.created, q * BEAT), mine = c.orders && t > c.orders[0].at; if (!c.orders || q !== b) mood(c, t); const { wild } = M, d = drift(c, t, M.lift), small = ripple(c, t, wild) / 2 + jitter(c, q, wild) + whales(c, t), level = d + (mine ? held(c, t, d) : 0);
-    const r = c.curve ? over(level + small * Math.min(1, Math.max(0, level) / .07), 0, .012) : over(level + small, c.floor ??= Math.log(Math.sqrt(c.base) * c.share / 2), .1);
+    const r = lowest(c, c.curve ? level + small * Math.min(1, Math.max(0, level) / .07) : level + small);
     memo.tag[m] = b; memo.r[m] = r; return r;
   }
 
@@ -367,29 +367,32 @@ export function createMockMarket({ now = () => Date.now(), epoch = Date.now(), o
   const capAt = (c, t) => priceAt(c, t) * 1e9;
 
   /* ---------- totals ----------
-   * Dollars, trades and buys in the window that ends at t, added up from fixed points in time so they roll forward smoothly. The first
-   * minutes of a coin are nothing like the rest, so those are counted closely, and so is everything the control panel stirred up. */
+   * Dollars, trades and buys in the window that ends at t, added up from fixed points in time. So the past never changes its mind, and a
+   * total grows as fast as people trade. The first minutes of a coin are nothing like the rest, so those are counted closely, and so is
+   * everything the control panel stirred up. */
   // Trades a second, once the ones that would have changed nothing are left out.
   const countOf = (rate, hold) => rate >= 2 ? rate : hold === 1 ? Math.max(1, rate) : rate < 1 ? 1 / hold : 2 * (rate - 1) + (2 - rate) / hold;
   const whaleShare = c => (.4 + .5 * Math.min(1, M.heat)) * c.splash * .33 * (1 + .5 * M.heat) * (c.curve ? .5 : 1) / c.tide * BEAT;
   function flowAt(c, step, j) { // per millisecond, around the moment j * step
-    const memo = c.rates ??= new Map(), id = step * 1e9 + j, had = memo.get(id); if (had) return had; const u = j * step; if (memo.size > 400) memo.clear(); let x = [0, 0, 0];
-    if (u > c.created) { crowd(c, u); const { bite, buys } = C, rate = countOf(C.rate, holdOf(c)), big = whaleShare(c), r = path(c, Math.floor(u / BEAT)), known = .5 + (buys - .5) * Math.min(1, Math.max(.15, (rate - 1) / 3)); x = [(Math.min(most(c, r), rate * bite) + big) * thin(c, r) * sideOf(c, r, u) / BEAT, rate / BEAT, rate * known / BEAT]; }
+    const memo = c.rates ??= new Map(), id = step * 1e9 + j, had = memo.get(id); if (had) return had; const u = j * step; if (memo.size > 1600) memo.clear(); let x = [0, 0, 0];
+    if (u > c.created) { crowd(c, u); const { bite, buys } = C, rate = countOf(C.rate, holdOf(c)), big = whaleShare(c), r = c.orders ? path(c, Math.floor(u / BEAT)) : lowest(c, drift(c, u, M.lift)), known = .5 + (buys - .5) * Math.min(1, Math.max(.15, (rate - 1) / 3)); x = [(Math.min(most(c, r), rate * bite) + big) * thin(c, r) * sideOf(c, r, u) / BEAT, rate / BEAT, rate * known / BEAT]; }
     memo.set(id, x); return x;
   }
   function window(c, t, w) {
-    const out = [0, 0, 0], add = (x, k) => { out[0] += x[0] * k; out[1] += x[1] * k; out[2] += x[2] * k; }, slide = (step, parts, end) => { const at = end / step - .5, q = Math.floor(at), f = at - q; for (let i = 0; i <= parts; i++) add(flowAt(c, step, q + 1 - i), (i === 0 ? f : i === parts ? 1 - f : 1) * step); };
-    if (c.created <= t - w) { const parts = w <= 5 * MIN ? 15 : w <= HOUR ? 20 : 36; slide(w / parts, parts, t); return out; }
-    const age = t - c.created, dawn = Math.min(age, 6 * MIN), first = age > 40000 ? c.opening ??= tally(c, c.created, c.created + 40000) : tally(c, c.created, t); add([first.usd, first.n, first.up], 1); if (dawn > 40000) for (let i = 0, parts = Math.ceil((dawn - 40000) / 10000), step = (dawn - 40000) / parts; i < parts; i++) add(flowAt(c, 10000, Math.floor((c.created + 40000 + (i + .5) * step) / 10000)), step);
-    if (age > dawn) { const parts = Math.min(40, Math.ceil((age - dawn) / MIN)), step = (age - dawn) / parts; for (let i = 0; i < parts; i++) add(flowAt(c, MIN, Math.floor((c.created + dawn + (i + .5) * step) / MIN)), step); }
-    return out;
+    const out = [0, 0, 0], add = (x, k) => { out[0] += x[0] * k; out[1] += x[1] * k; out[2] += x[2] * k; };
+    const grid = (step, from, to) => { for (let j = Math.round(from / step); (j - .5) * step < to; j++) { const k = Math.min(to, (j + .5) * step) - Math.max(from, (j - .5) * step); if (k > 0) add(flowAt(c, step, j), k); } };
+    if (c.created <= t - w) { grid(w <= 5 * MIN ? 20000 : 3 * MIN, t - w, t); return out; }
+    const age = t - c.created, dawn = Math.min(age, 6 * MIN), first = age > 40000 ? c.opening ??= tally(c, c.created, c.created + 40000) : tally(c, c.created, t); add([first.usd, first.n, first.up], 1);
+    if (dawn > 40000) grid(10000, c.created + 40000, c.created + dawn); if (age > dawn) grid(MIN, c.created + dawn, Math.min(t, c.created + HOUR)); if (age > HOUR) grid(3 * MIN, c.created + HOUR, t); return out;
   }
   // The same coin if nobody had touched the control panel.
   const alone = c => c.twin ??= Object.assign(Object.create(c), { orders: null, path: null, ring: null, rates: null, twin: null, opening: null, sums: null, bars: null });
   const around = (c, from, to) => { const x = [0, 1, 2].map(i => flowAt(c, 20000, Math.floor(from / MIN) * 3 + i)); return [0, 1, 2].map(k => (x[0][k] + x[1][k] + x[2][k]) / 3 * (to - from)); };
-  function stirred(c, m, end) { // what the commands added to minute m
-    const memo = c.more ??= new Map(), had = memo.get(m); if (had) return had; const from = m * MIN, to = Math.min(from + MIN, end), close = c.orders.some(o => o.type !== 'crowd' && o.at < to && o.at + lengthOf(o) + MIN > from), sum = close ? tally(c, from, to) : null;
-    const calm = around(alone(c), from, to), real = sum ? [sum.usd, sum.n, sum.up] : around(c, from, to), x = real.map((v, i) => v - calm[i]); if (from + MIN <= end) memo.set(m, x); return x;
+  function stirred(c, m, end) { // what the commands added to minute m, up to end
+    const memo = c.more ??= new Map(), had = memo.get(m); if (had) return had; const from = m * MIN, to = Math.min(from + MIN, end), twin = alone(c);
+    // Around a command every trade is counted, in the coin and in the one nobody touched. Nothing counts before it has happened.
+    const close = c.orders.some(o => o.at < from + MIN && (o.type === 'crowd' ? o.at >= from : o.at + lengthOf(o) + MIN > from)), sum = x => { if (!close) return around(x, from, to); const { usd, n, up } = tally(x, from, to); return [usd, n, up]; };
+    const calm = sum(twin), x = sum(c).map((v, i) => v - calm[i]); if (from + MIN <= end) memo.set(m, x); return x;
   }
   function totals(c, t, w) {
     t = Math.floor(t / BEAT) * BEAT; const memo = c.sums?.t === t ? c.sums : c.sums = { t }; if (memo[w]) return memo[w]; if (!c.orders) return memo[w] = window(c, t, w);
